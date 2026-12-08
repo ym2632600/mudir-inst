@@ -43,7 +43,7 @@ public class ConfirmActivity extends Activity {
         LinearLayout root = Ds.column(this);
         root.setBackgroundColor(Theme.BG);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6),
+        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP4),
                 Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP5));
 
         TextView brand = Ds.text(this, "تأكيد مهمة", Theme.MICRO, Theme.ACCENT, true);

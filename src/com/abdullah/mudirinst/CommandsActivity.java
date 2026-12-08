@@ -41,7 +41,7 @@ public class CommandsActivity extends Activity {
         getWindow().setNavigationBarColor(Theme.BG);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Theme.BG);
+        scroll.setBackground(Ds.glassField(this));
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ds.column(this);
         int pad = Theme.dp(this, Theme.SP5);

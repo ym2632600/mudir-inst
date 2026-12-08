@@ -33,10 +33,10 @@ public class BackendActivity extends Activity {
         getWindow().setNavigationBarColor(Theme.BG);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Theme.BG);
+        scroll.setBackground(Ds.glassField(this));
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ds.column(this);
-        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6),
+        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP4),
                 Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6));
         scroll.addView(root);
         setContentView(scroll);

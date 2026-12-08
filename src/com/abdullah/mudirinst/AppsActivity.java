@@ -60,7 +60,7 @@ public class AppsActivity extends Activity {
     private void showFailure(Throwable error) {
         try {
             ScrollView s = new ScrollView(this);
-            s.setBackgroundColor(Theme.BG);
+            s.setBackground(Ds.glassField(this));
             s.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             LinearLayout box = Ds.column(this);
             int pad = Theme.dp(this, Theme.SP5);
@@ -88,7 +88,7 @@ public class AppsActivity extends Activity {
         getWindow().setNavigationBarColor(Theme.BG);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Theme.BG);
+        scroll.setBackground(Ds.glassField(this));
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ds.column(this);
         int pad = Theme.dp(this, Theme.SP5);

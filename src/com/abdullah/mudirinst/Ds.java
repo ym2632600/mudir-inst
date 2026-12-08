@@ -268,16 +268,36 @@ final class Ds {
         return b;
     }
 
+    /** زر خطر في تذييل كارت: نفس مقاس كل الأزرار، نص أحمر، وعرض الكارت. */
+    static TextView dangerButton(Context c, String label, int marginDp) {
+        TextView b = button(c, label, BTN_OUTLINED);
+        b.setTextColor(Theme.DANGER);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Theme.dp(c, 48));
+        p.setMargins(Theme.dp(c, marginDp), Theme.dp(c, Theme.SP2), Theme.dp(c, marginDp), Theme.dp(c, Theme.SP3));
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    /** نفس سطح الزجاج بلمسة لون خفيفة، للحالات اللي محتاجة تنبيه من غير ما تخرج عن النظام. */
+    static Drawable glassTinted(Context c, int radiusDp, int tint) {
+        int r = Theme.dp(c, radiusDp);
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(blend(tint, Theme.BG, 0.09f));
+        base.setCornerRadius(r);
+        base.setStroke(Math.max(1, Theme.dp(c, 1)), blend(tint, Theme.BG, 0.35f));
+        return base;
+    }
+
     /** شيبس حالة: خلفية من اللون بشفافية 14% ونص باللون الكامل. */
     static TextView chip(Context c, String label, String tone) {
         int color = Theme.toneColor(tone);
-        if ("neutral".equals(tone)) {
+        if ("neutral".equals(tone) || "muted".equals(tone)) {
             color = Theme.INK3;
         }
         TextView v = text(c, label, Theme.MICRO, color, true);
         v.setGravity(Gravity.CENTER);
         v.setPadding(Theme.dp(c, 10), Theme.dp(c, 4), Theme.dp(c, 10), Theme.dp(c, 4));
-        v.setBackground(shape(blend(color, Theme.BG, "neutral".equals(tone) ? 0.10f : 0.14f), Theme.R_CHIP, c));
+        v.setBackground(shape(blend(color, Theme.BG, ("neutral".equals(tone) || "muted".equals(tone)) ? 0.10f : 0.14f), Theme.R_CHIP, c));
         return v;
     }
 

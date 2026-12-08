@@ -45,10 +45,10 @@ public class PairActivity extends Activity {
         getWindow().setNavigationBarColor(Theme.BG);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Theme.BG);
+        scroll.setBackground(Ds.glassField(this));
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ds.column(this);
-        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6),
+        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP4),
                 Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6));
         scroll.addView(root);
         setContentView(scroll);
@@ -144,7 +144,8 @@ public class PairActivity extends Activity {
 
         LinearLayout maskRow = Ds.row(this);
         maskRow.setGravity(Gravity.END);
-        final TextView mask = Ds.chip(this, "إخفاء المفتاح", "muted");
+        final TextView mask = Ds.button(this, "إخفاء المفتاح", Ds.BTN_TEXT);
+        mask.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
         maskRow.addView(mask);
         LinearLayout.LayoutParams mrp = new LinearLayout.LayoutParams(-1, -2);
         mrp.setMargins(0, Theme.dp(this, Theme.SP2), 0, 0);

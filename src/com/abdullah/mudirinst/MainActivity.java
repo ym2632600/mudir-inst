@@ -510,9 +510,7 @@ public class MainActivity extends Activity {
                 auditBox.addView(Ds.divider(this));
             }
         }
-        TextView acl = Ds.button(this, "مسح سجل التدقيق", Ds.BTN_TEXT);
-        acl.setTextColor(Theme.DANGER);
-        acl.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+        TextView acl = Ds.dangerButton(this, "مسح سجل التدقيق", 18);
         acl.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -534,7 +532,7 @@ public class MainActivity extends Activity {
             row.setMinimumHeight(Theme.dp(this, 56));
             row.addView(Ds.text(this, Auto.CAT_LABELS[i], Theme.BODY, Theme.INK, false),
                     new LinearLayout.LayoutParams(0, -2, 1f));
-            final TextView val = Ds.text(this, Auto.modeLabel(Auto.modeOf(this, cat)), Theme.META, Theme.ACCENT, true);
+            final TextView val = Ds.text(this, Auto.modeLabel(Auto.modeOf(this, cat)), Theme.BODY, Theme.INK2, true);
             row.addView(val);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -552,7 +550,7 @@ public class MainActivity extends Activity {
         limit.setMinimumHeight(Theme.dp(this, 56));
         limit.addView(Ds.text(this, "حد الأوامر في الساعة", Theme.BODY, Theme.INK, false),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        final TextView limitVal = Ds.text(this, String.valueOf(Auto.perHour(this)), Theme.META, Theme.ACCENT, true);
+        final TextView limitVal = Ds.text(this, String.valueOf(Auto.perHour(this)), Theme.BODY, Theme.INK2, true);
         limit.addView(limitVal);
         limit.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -585,7 +583,7 @@ public class MainActivity extends Activity {
         modeRow.setMinimumHeight(Theme.dp(this, 56));
         modeRow.addView(Ds.text(this, "الوضع", Theme.BODY, Theme.INK, false),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        final TextView modeVal = Ds.text(this, Sign.modeLabel(Sign.mode(this)), Theme.META, Theme.ACCENT, true);
+        final TextView modeVal = Ds.text(this, Sign.modeLabel(Sign.mode(this)), Theme.BODY, Theme.INK2, true);
         modeRow.addView(modeVal);
         modeRow.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1072,7 +1070,7 @@ public class MainActivity extends Activity {
                     }
                 });
                 final String appLabel = label;
-                String rowSub = pkg + " - " + Policy.scopeLabel(this, pkg);
+                String rowSub = Policy.scopeLabel(this, pkg) + "، " + pkg;
                 LinearLayout appRow = Ds.listRow(this, "device", appLabel, rowSub, del, null);
                 appRow.setOnClickListener(new View.OnClickListener() {
                     @Override
@@ -1208,13 +1206,12 @@ public class MainActivity extends Activity {
         String crash = Crash.text(this);
         if (!crash.isEmpty()) {
             LinearLayout c = Ds.card(this);
-            c.setBackground(Ds.shape(Ds.blend(Theme.DANGER, Theme.S1, 0.10f), Theme.R_CARD, Ds.blend(Theme.DANGER, Theme.S1, 0.35f), this));
+            c.setBackground(Ds.glassTinted(this, Theme.R_CARD, Theme.DANGER));
             c.addView(Ds.text(this, "آخر خطأ على الجهاز", Theme.SUBTITLE, Theme.INK, true));
             TextView t = Ds.text(this, crash, Theme.META, Theme.INK2, false);
             t.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP3));
             c.addView(t);
-            TextView cl = Ds.button(this, "مسح", Ds.BTN_OUTLINED);
-            cl.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            TextView cl = Ds.dangerButton(this, "مسح الخطأ", 0);
             cl.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1265,9 +1262,7 @@ public class MainActivity extends Activity {
                     card.addView(Ds.divider(this));
                 }
             }
-            TextView clear = Ds.button(this, "مسح السجل", Ds.BTN_TEXT);
-            clear.setTextColor(Theme.DANGER);
-            clear.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            TextView clear = Ds.dangerButton(this, "مسح السجل", 18);
             clear.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
