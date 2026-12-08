@@ -121,7 +121,6 @@ final class Rules {
         }
         if ("wifi".equals(metric)) {
             try {
-                Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
                 Object cm = c.getSystemService(Context.CONNECTIVITY_SERVICE);
                 android.net.NetworkInfo ni = ((android.net.ConnectivityManager) cm).getActiveNetworkInfo();
                 return ni != null && ni.getType() == android.net.ConnectivityManager.TYPE_WIFI && ni.isConnected() ? 1 : 0;

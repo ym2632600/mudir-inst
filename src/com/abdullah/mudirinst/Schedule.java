@@ -129,14 +129,14 @@ final class Schedule {
             Audit.add(c, id, type, "جدولة", "اتخطى: نوعه ممنوع في الإعدادات");
             return;
         }
-        if (!Auto.allow(c)) {
-            Audit.add(c, id, type, "جدولة", "اتخطى: حد الأوامر في الساعة");
-            return;
-        }
         if (mode == Auto.ASK) {
             Schedule.notify(c, "جدولة مستنية موافقتك: " + Collector.label(type),
                     "الأمر المجدول مش هيتنفذ لوحده في وضع «اسألني». افتح التطبيق لو عايز تشغله.");
             Audit.add(c, id, type, "جدولة", "إشعار: مستني موافقة");
+            return;
+        }
+        if (!Auto.allow(c)) {
+            Audit.add(c, id, type, "جدولة", "اتخطى: حد الأوامر في الساعة");
             return;
         }
         final boolean tell = mode == Auto.NOTIFY;
