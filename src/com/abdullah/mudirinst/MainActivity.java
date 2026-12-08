@@ -367,6 +367,78 @@ public class MainActivity extends Activity {
         page.addView(used);
     }
 
+    /** توقيع الأوامر: الوضع، والسر اللي بيتنسخ للي بيكتب الأوامر. */
+    private void signSection(LinearLayout page) {
+        page.addView(Ds.section(this, "توقيع الأوامر", ""));
+        LinearLayout card = Ds.cardWithRows(this);
+        page.addView(card);
+
+        LinearLayout modeRow = Ds.row(this);
+        modeRow.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+        modeRow.setMinimumHeight(Theme.dp(this, 56));
+        modeRow.addView(Ds.text(this, "الوضع", Theme.BODY, Theme.INK, false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        final TextView modeVal = Ds.text(this, Sign.modeLabel(Sign.mode(this)), Theme.META, Theme.ACCENT, true);
+        modeRow.addView(modeVal);
+        modeRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int next = Sign.next(Sign.mode(MainActivity.this));
+                Sign.setMode(MainActivity.this, next);
+                modeVal.setText(Sign.modeLabel(next));
+                Audit.add(MainActivity.this, "sign", "sign", "المستخدم", "وضع التوقيع: " + Sign.modeLabel(next));
+            }
+        });
+        card.addView(modeRow);
+        card.addView(Ds.divider(this));
+
+        final TextView secret = Ds.text(this, "••••••••••••••••••••••••••••••••", Theme.META, Theme.INK2, false);
+        secret.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+        card.addView(secret);
+
+        LinearLayout actions = Ds.row(this);
+        actions.setPadding(Theme.dp(this, 12), 0, Theme.dp(this, 12), Theme.dp(this, Theme.SP2));
+        TextView reveal = Ds.button(this, "إظهار", Ds.BTN_TEXT);
+        reveal.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        final boolean[] shown = {false};
+        reveal.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shown[0] = !shown[0];
+                secret.setText(shown[0] ? Sign.secret(MainActivity.this)
+                        : "••••••••••••••••••••••••••••••••");
+            }
+        });
+        TextView copy = Ds.button(this, "نسخ", Ds.BTN_TEXT);
+        copy.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Sign.copy(MainActivity.this, Sign.secret(MainActivity.this));
+            }
+        });
+        TextView rotate = Ds.button(this, "سر جديد", Ds.BTN_TEXT);
+        rotate.setTextColor(Theme.DANGER);
+        rotate.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        rotate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Sign.rotate(MainActivity.this);
+                secret.setText(shown[0] ? Sign.secret(MainActivity.this)
+                        : "••••••••••••••••••••••••••••••••");
+                Safe.toast(MainActivity.this, "سر جديد. أي توقيع قديم بقى مرفوض.");
+            }
+        });
+        actions.addView(reveal);
+        actions.addView(copy);
+        actions.addView(rotate);
+        card.addView(actions);
+
+        TextView note = Ds.body(this, "لو شغّلت التوقيع، اللي بيكتب الأمر لازم يوقّع نص واحد: المعرّف، وبعده النوع، وبعده الوسيطات مرتبة أبجديًا، بينهم علامة |. التوقيع HMAC-SHA256 بالسر ده. الوضع «إلزامي» بيرفض أي أمر من غير توقيع.");
+        note.setPadding(Theme.dp(this, 2), Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP4));
+        page.addView(note);
+    }
+
     /** الجدولة المحلية: أمر بيتنفذ كل فترة، وبيحترم وضع الموافقة بتاع نوعه. */
     private void scheduleSection(LinearLayout page) {
         page.addView(Ds.section(this, "الجدولة", ""));
@@ -1099,6 +1171,7 @@ public class MainActivity extends Activity {
         page.addView(chk);
 
         approvalSection(page);
+        signSection(page);
         scheduleSection(page);
         rulesSection(page);
 

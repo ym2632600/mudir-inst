@@ -167,6 +167,17 @@ public class WatcherService extends Service {
                 final JSONObject optJSONObject = tasks.optJSONObject(next);
                 if (optJSONObject != null && Tasks.pending(optJSONObject) && currentTimeMillis <= optJSONObject.optLong("expiresAt", 0L) && Collector.allowed(optJSONObject.optString("type"))) {
                     String optString = optJSONObject.optString("type");
+                    String sigBad = Sign.check(this, next, optString,
+                            optJSONObject.optJSONObject("params"), optJSONObject.optString("sig"));
+                    if (sigBad != null) {
+                        try {
+                            Tasks.set(next, "status", "\"rejected\"");
+                        } catch (Exception ignored) {
+                        }
+                        Audit.add(this, next, optString, "توقيع", "اترفض: " + sigBad);
+                        SessLog.add(this, "أمر " + optString + " اترفض: " + sigBad);
+                        continue;
+                    }
                     if (this.notified.add(next)) {
                         try {
                             Tasks.set(next, "status", "\"pending\"");
@@ -182,7 +193,9 @@ public class WatcherService extends Service {
                             SessLog.add(this, "أمر " + optString + " اترفض: نوعه ممنوع في الإعدادات");
                             continue;
                         }
-                        if (!Auto.allow(this)) {
+                        boolean forceAsk = "install_app".equals(optString);
+                        if (!forceAsk && (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY)
+                                && !Auto.allow(this)) {
                             try {
                                 Tasks.set(next, "status", "\"rejected\"");
                             } catch (Exception ignored) {
@@ -191,7 +204,6 @@ public class WatcherService extends Service {
                             SessLog.add(this, "أمر " + optString + " اترفض: حد الأوامر في الساعة");
                             continue;
                         }
-                        boolean forceAsk = "install_app".equals(optString);
                         if (!forceAsk && (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY)) {
                             final String autoId = next;
                             final String autoType = optString;
