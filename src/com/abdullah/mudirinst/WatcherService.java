@@ -155,6 +155,10 @@ public class WatcherService extends Service {
 
     private void scan() {
         try {
+            Rules.evaluate(this);
+        } catch (Throwable ignored) {
+        }
+        try {
             JSONObject tasks = Api.tasks();
             long currentTimeMillis = System.currentTimeMillis();
             Iterator<String> keys = tasks.keys();

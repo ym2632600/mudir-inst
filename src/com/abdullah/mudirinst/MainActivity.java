@@ -421,6 +421,105 @@ public class MainActivity extends Activity {
         card.addView(add);
     }
 
+    /** القواعد الأوتوماتيكية: شرط على الجهاز، وإجراء لما يتحقق. */
+    private void rulesSection(LinearLayout page) {
+        page.addView(Ds.section(this, "قواعد أوتوماتيكية", ""));
+        LinearLayout card = Ds.cardWithRows(this);
+        page.addView(card);
+        org.json.JSONArray all = Rules.all(this);
+        if (all.length() == 0) {
+            card.addView(Ds.empty(this, "alert", "مفيش قواعد",
+                    "مثال: لما البطارية تقل عن 20% ابعتلي تقرير، أو لما المساحة الفاضية تقل عن 10% نبهني.",
+                    "إضافة قاعدة", new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            addRuleDialog();
+                        }
+                    }));
+            return;
+        }
+        for (int i = 0; i < all.length(); i++) {
+            final org.json.JSONObject o = all.optJSONObject(i);
+            if (o == null) {
+                continue;
+            }
+            final String id = o.optString("id");
+            TextView del = Ds.button(this, "حذف", Ds.BTN_TEXT);
+            del.setTextColor(Theme.DANGER);
+            del.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+            del.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Rules.remove(MainActivity.this, id);
+                    Audit.add(MainActivity.this, id, "rule", "المستخدم", "القاعدة اتشالت");
+                    selectTab(TAB_SETTINGS);
+                }
+            });
+            card.addView(Ds.listRow(this, "alert", Rules.metricLabel(o.optString("metric")),
+                    Rules.describe(o), del, null));
+            card.addView(Ds.divider(this));
+        }
+        TextView add = Ds.button(this, "إضافة قاعدة", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        ap.setMargins(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+        add.setLayoutParams(ap);
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addRuleDialog();
+            }
+        });
+        card.addView(add);
+    }
+
+    private void addRuleDialog() {
+        final String[] metrics = {"battery", "storage", "wifi"};
+        final String[] labels = {"البطارية أقل من", "المساحة الفاضية أقل من", "الواي فاي اتصل"};
+        new AlertDialog.Builder(this)
+                .setTitle("القاعدة على إيه؟")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        final String metric = metrics[which];
+                        if ("wifi".equals(metric)) {
+                            pickRuleAction(metric, "wifi", 0);
+                            return;
+                        }
+                        final int[] vals = {10, 20, 30, 50};
+                        String[] opts = {"10%", "20%", "30%", "50%"};
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("الحد")
+                                .setItems(opts, new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface d2, int j) {
+                                        pickRuleAction(metric, "lt", vals[j]);
+                                    }
+                                })
+                                .show();
+                    }
+                })
+                .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                .show();
+    }
+
+    private void pickRuleAction(final String metric, final String op, final int value) {
+        final String[] actions = {"notify", "battery", "storage", "apps"};
+        String[] labels = {"تنبيه بس", "تقرير البطارية", "تقرير المساحة", "فحص التطبيقات"};
+        new AlertDialog.Builder(this)
+                .setTitle("لما يتحقق، إيه اللي يحصل؟")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        Rules.add(MainActivity.this, metric, op, value, actions[which]);
+                        Audit.add(MainActivity.this, "rule", metric, "المستخدم",
+                                "قاعدة جديدة: " + Rules.actionLabel(actions[which]));
+                        selectTab(TAB_SETTINGS);
+                    }
+                })
+                .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                .show();
+    }
+
     private void addScheduleDialog() {
         final String[] types = {"battery", "wifi", "storage", "apps", "apps_storage", "perms_report", "big_files"};
         final String[] labels = new String[types.length];
@@ -985,6 +1084,7 @@ public class MainActivity extends Activity {
 
         approvalSection(page);
         scheduleSection(page);
+        rulesSection(page);
 
         page.addView(Ds.section(this, "عن التطبيق", ""));
         LinearLayout about = Ds.cardWithRows(this);
