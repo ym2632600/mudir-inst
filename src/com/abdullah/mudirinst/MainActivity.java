@@ -58,6 +58,9 @@ public class MainActivity extends Activity {
     private int tab = TAB_HOME;
 
     // عناصر بتتحدث مع كل دورة تحديث
+    private LinearLayout auditBox;
+    private String auditQuery = "";
+
     private TextView statusText;
     private TextView statusSub;
     private TextView deviceLine;
@@ -291,6 +294,31 @@ public class MainActivity extends Activity {
         syncLine.setPadding(Theme.dp(this, 2), Theme.dp(this, 2), 0, 0);
         page.addView(syncLine);
 
+        page.addView(Ds.section(this, "تقرير سريع", "من غير ما تستنى أمر"));
+        LinearLayout quick = Ds.card(this);
+        quick.addView(Ds.body(this, "بنجمع التقرير على الجهاز دلوقتي، ونعرضه هنا وفي سجل التدقيق."));
+        LinearLayout qrow = Ds.row(this);
+        qrow.setPadding(0, Theme.dp(this, Theme.SP3), 0, 0);
+        final String[][] qk = {{"battery", "البطارية"}, {"storage", "المساحة"}, {"memory", "الذاكرة"}, {"wifi", "الواي فاي"}};
+        for (int i = 0; i < qk.length; i++) {
+            final String qtype = qk[i][0];
+            TextView b = Ds.button(this, qk[i][1], Ds.BTN_TONAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
+            if (i > 0) {
+                lp.setMargins(Theme.dp(this, Theme.SP2), 0, 0, 0);
+            }
+            b.setLayoutParams(lp);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    quickReport(qtype);
+                }
+            });
+            qrow.addView(b);
+        }
+        quick.addView(qrow);
+        page.addView(quick);
+
         page.addView(Ds.section(this, "ملخص اليوم", ""));
         LinearLayout today = Ds.card(this);
         String stamp = new java.text.SimpleDateFormat("d/M", java.util.Locale.US).format(new java.util.Date());
@@ -333,6 +361,125 @@ public class MainActivity extends Activity {
             Safe.toast(this, "تعذر الإيقاف: " + e.getMessage());
         }
         refresh();
+    }
+
+    /** تقرير محلي فوري: بيتجمع على الجهاز، بيتعرض، وبيتسجل. */
+    private void quickReport(final String type) {
+        Safe.toast(this, "بجمع " + Collector.label(type) + "…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String text;
+                try {
+                    org.json.JSONObject r = Collector.run(MainActivity.this, type, new org.json.JSONObject());
+                    text = flatten(r, "");
+                    Audit.add(MainActivity.this, "quick", type, "المستخدم", "تقرير سريع");
+                } catch (Throwable e) {
+                    text = "تعذر جمع التقرير: " + e;
+                    Audit.add(MainActivity.this, "quick", type, "المستخدم", "فشل: " + e);
+                }
+                final String body = text;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(Collector.label(type))
+                                .setMessage(body)
+                                .setPositiveButton("تمام", (DialogInterface.OnClickListener) null)
+                                .setNeutralButton("نسخ", new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface d, int which) {
+                                        try {
+                                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                                    getSystemService(CLIPBOARD_SERVICE);
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("mudir", body));
+                                            Safe.toast(MainActivity.this, "اتنسخ");
+                                        } catch (Exception ignored) {
+                                        }
+                                    }
+                                })
+                                .show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** تحويل أي JSON لسطور مقروءة، مهما كان نوع التقرير. */
+    private static String flatten(Object o, String prefix) {
+        StringBuilder sb = new StringBuilder();
+        if (o instanceof org.json.JSONObject) {
+            org.json.JSONObject j = (org.json.JSONObject) o;
+            java.util.Iterator<String> it = j.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                Object v = j.opt(k);
+                if (v instanceof org.json.JSONObject || v instanceof org.json.JSONArray) {
+                    String nested = flatten(v, prefix + k + ".");
+                    if (!nested.isEmpty()) {
+                        sb.append(nested);
+                    }
+                } else if (v != null && v != org.json.JSONObject.NULL) {
+                    sb.append(prefix).append(k).append(": ").append(String.valueOf(v)).append('\n');
+                }
+            }
+        } else if (o instanceof org.json.JSONArray) {
+            org.json.JSONArray a = (org.json.JSONArray) o;
+            for (int i = 0; i < a.length() && i < 12; i++) {
+                Object v = a.opt(i);
+                if (v instanceof org.json.JSONObject || v instanceof org.json.JSONArray) {
+                    sb.append(flatten(v, prefix + i + "."));
+                } else if (v != null) {
+                    sb.append(prefix).append(i).append(": ").append(String.valueOf(v)).append('\n');
+                }
+            }
+            if (a.length() > 12) {
+                sb.append(prefix).append("… و").append(a.length() - 12).append(" عنصر كمان\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    /** سجل التدقيق مع بحث فوري، الأحدث أولاً. */
+    private void renderAudit() {
+        if (auditBox == null) {
+            return;
+        }
+        auditBox.removeAllViews();
+        java.util.List<String> all = Audit.readAll(this);
+        java.util.List<String> shown = new java.util.ArrayList<>();
+        String q = auditQuery == null ? "" : auditQuery.trim().toLowerCase();
+        for (int i = all.size() - 1; i >= 0 && shown.size() < 60; i--) {
+            String line = all.get(i);
+            if (q.isEmpty() || line.toLowerCase().contains(q)) {
+                shown.add(line);
+            }
+        }
+        if (shown.isEmpty()) {
+            auditBox.addView(Ds.empty(this, "shield", q.isEmpty() ? "مفيش أوامر لسه" : "مفيش نتايج",
+                    q.isEmpty() ? "كل أمر بيوصل للجهاز بيتسجل هنا: نوعه، وإيه اللي اتحصل، ونتيجته."
+                            : "جرّب كلمة تانية: نوع الأمر أو جزء من النتيجة.", null, null));
+            return;
+        }
+        for (int i = 0; i < shown.size(); i++) {
+            TextView at = Ds.text(this, shown.get(i), Theme.META, Theme.INK2, false);
+            at.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+            auditBox.addView(at);
+            if (i < shown.size() - 1) {
+                auditBox.addView(Ds.divider(this));
+            }
+        }
+        TextView acl = Ds.button(this, "مسح سجل التدقيق", Ds.BTN_TEXT);
+        acl.setTextColor(Theme.DANGER);
+        acl.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+        acl.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Audit.clear(MainActivity.this);
+                selectTab(TAB_LOG);
+            }
+        });
+        auditBox.addView(acl);
     }
 
     /** وضع الموافقة لكل نوع أمر، وحد الأوامر في الساعة. */
@@ -1037,34 +1184,27 @@ public class MainActivity extends Activity {
             page.addView(c);
         }
 
-        List<String> audit = Audit.tail(this, 40);
-        page.addView(Ds.section(this, "سجل التدقيق", audit.isEmpty() ? "" : String.valueOf(Audit.readAll(this).size())));
-        LinearLayout acard = Ds.cardWithRows(this);
-        page.addView(acard);
-        if (audit.isEmpty()) {
-            acard.addView(Ds.empty(this, "shield", "مفيش أوامر لسه",
-                    "كل أمر بيوصل للجهاز بيتسجل هنا: نوعه، وإيه اللي اتحصل، ونتيجته.", null, null));
-        } else {
-            for (int i = 0; i < audit.size(); i++) {
-                TextView at = Ds.text(this, audit.get(i), Theme.META, Theme.INK2, false);
-                at.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
-                acard.addView(at);
-                if (i < audit.size() - 1) {
-                    acard.addView(Ds.divider(this));
-                }
+        page.addView(Ds.section(this, "سجل التدقيق", ""));
+        EditText aq = Ds.field(this, "دوّر في السجل: نوع الأمر أو النتيجة");
+        aq.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
             }
-            TextView acl = Ds.button(this, "مسح سجل التدقيق", Ds.BTN_TEXT);
-            acl.setTextColor(Theme.DANGER);
-            acl.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
-            acl.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    Audit.clear(MainActivity.this);
-                    selectTab(TAB_LOG);
-                }
-            });
-            acard.addView(acl);
-        }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable e) {
+                auditQuery = e.toString();
+                renderAudit();
+            }
+        });
+        page.addView(aq);
+        auditBox = Ds.cardWithRows(this);
+        page.addView(auditBox);
+        renderAudit();
 
         List<String> lines = SessLog.read(this);
         page.addView(Ds.section(this, "سجل الجلسات", lines.isEmpty() ? "" : String.valueOf(lines.size())));
