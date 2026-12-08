@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="45"
-    android:versionName="2.6.0"
+    android:versionCode="46"
+    android:versionName="2.7.0"
     package="com.abdullah.mudirinst">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -42,6 +42,7 @@
         <activity android:name="com.abdullah.mudirinst.DevicesActivity" android:exported="false"/>
         <activity android:name="com.abdullah.mudirinst.BackendActivity" android:exported="false"/>
         <activity android:name="com.abdullah.mudirinst.AppsActivity" android:exported="false"/>
+        <activity android:name="com.abdullah.mudirinst.CheckActivity" android:exported="false"/>
         <receiver android:name="com.abdullah.mudirinst.InstallReceiver" android:exported="false"/>
         <receiver android:name="com.abdullah.mudirinst.ScheduleReceiver" android:exported="false">
             <intent-filter>

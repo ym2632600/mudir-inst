@@ -1082,6 +1082,22 @@ public class MainActivity extends Activity {
         br.addView(bshow);
         page.addView(br);
 
+        page.addView(Ds.section(this, "فحص ذاتي", ""));
+        LinearLayout chk = Ds.card(this);
+        chk.addView(Ds.body(this, "بيفحص كل وظيفة على الجهاز: إمكانية الوصول، الإشعارات، الباكند، السجل، الجدولة، والقواعد — ويقولك إيه الناقص بالضبط."));
+        TextView chkGo = Ds.button(this, "افتح الفحص الذاتي", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        cp.setMargins(0, Theme.dp(this, Theme.SP3), 0, 0);
+        chkGo.setLayoutParams(cp);
+        chkGo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Safe.open(MainActivity.this, new Intent(MainActivity.this, CheckActivity.class));
+            }
+        });
+        chk.addView(chkGo);
+        page.addView(chk);
+
         approvalSection(page);
         scheduleSection(page);
         rulesSection(page);
