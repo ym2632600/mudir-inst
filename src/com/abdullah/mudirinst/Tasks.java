@@ -49,6 +49,37 @@ final class Tasks {
         Net.patch(context, "/res/" + Auth.uid(context) + "/" + id, "{\"" + field + "\":" + jsonValue + "}");
     }
 
+    /** مراقب النتائج: لو الأمر فضل «منفّذ» من غير نتيجة، بيتقفل وبيتسجل بدل ما يعلّق للأبد. */
+    private static final long WATCHDOG_MS = 120000L;
+
+    private static void startWatchdog(final String id, final String type,
+                                      final java.util.concurrent.atomic.AtomicBoolean finished) {
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(WATCHDOG_MS);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (finished.get()) {
+                    return;
+                }
+                try {
+                    if ("\"approved\"".equals(Api.status(Api.ctx(), id))) {
+                        set(id, "status", "\"failed\"");
+                        set(id, "error", org.json.JSONObject.quote("watchdog: مفيش نتيجة في 120 ثانية"));
+                        Audit.add(Api.ctx(), id, type, "مراقب النتائج", "اتقفل: مفيش نتيجة في الوقت المحدد");
+                        SessLog.add(Api.ctx(), "مراقب النتائج قفل أمر " + type);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        t.setDaemon(true);
+        t.start();
+    }
+
     static String decide(Context context, String id, boolean approve) {
         try {
             JSONObject task = Api.task(context, id);
@@ -75,9 +106,15 @@ final class Tasks {
             Cmd.markExecuted(context, id);
             set(id, "decidedAt", String.valueOf(System.currentTimeMillis()));
             set(id, "status", "\"approved\"");
+            final java.util.concurrent.atomic.AtomicBoolean finished =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            startWatchdog(id, type, finished);
+            try {
             JSONObject result;
-            if ("ui_plan".equals(type)) {
+            if ("ui_plan".equals(type) || "app_test".equals(type)) {
                 result = UiPlan.run(context, params);
+            } else if ("install_app".equals(type)) {
+                result = Install.run(context, params);
             } else if (Mutation.isMutation(type)) {
                 result = Mutation.run(context, type, params);
             } else {
@@ -88,6 +125,9 @@ final class Tasks {
             set(id, "status", "\"done\"");
             Audit.add(context, id, type, "قرار", "اتنفذ");
             return "تم التنفيذ";
+            } finally {
+                finished.set(true);
+            }
         } catch (Exception e) {
             try {
                 JSONObject err = new JSONObject();

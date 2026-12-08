@@ -31,7 +31,7 @@ final class Auto {
 
     private static final String[] CHANGE = {"write_file", "delete_file", "move_file", "uninstall_app", "install_app"};
 
-    private static final String[] SESSION = {"ui_act", "ui_plan"};
+    private static final String[] SESSION = {"ui_act", "ui_plan", "app_test"};
 
     private Auto() {
     }

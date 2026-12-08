@@ -187,7 +187,8 @@ public class WatcherService extends Service {
                             SessLog.add(this, "أمر " + optString + " اترفض: حد الأوامر في الساعة");
                             continue;
                         }
-                        if (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY) {
+                        boolean forceAsk = "install_app".equals(optString);
+                        if (!forceAsk && (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY)) {
                             final String autoId = next;
                             final String autoType = optString;
                             final boolean tell = autoMode == Auto.NOTIFY;
