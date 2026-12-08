@@ -39,6 +39,9 @@ public class AppsActivity extends Activity {
     private TextView chipAllowed;
     private TextView chipProtected;
     private int filter = F_ALL;
+    private static final int PAGE = 40;
+    private int limit = PAGE;
+    private boolean loaded = false;
 
     @Override
     protected void onCreate(Bundle bundle) {
@@ -142,14 +145,15 @@ public class AppsActivity extends Activity {
 
             @Override
             public void afterTextChanged(Editable e) {
+                limit = PAGE;
                 render();
             }
         });
 
-        load();
-        render();
+        listBox.addView(Ds.empty(this, "shield", "بنجهّز القائمة", "ثانية واحدة…", null, null));
         setContentView(scroll);
         SessLog.add(this, "شاشة التطبيقات: ظهرت");
+        load();
     }
 
     private TextView chip(String label) {
@@ -161,53 +165,80 @@ public class AppsActivity extends Activity {
             @Override
             public void onClick(View v) {
                 filter = which;
+                limit = PAGE;
                 render();
             }
         });
         return t;
     }
 
+    /** قراءة قائمة التطبيقات من النظام بتحصل في خيط منفصل، والشاشة تفضل مستجيبة. */
     private void load() {
         SessLog.add(this, "قائمة التطبيقات: بدء التحميل");
-        PackageManager pm = getPackageManager();
-        List<ResolveInfo> apps = pm.queryIntentActivities(
-                new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
-        if (apps == null) {
-            SessLog.add(this, "قائمة التطبيقات: رجعت فاضية من النظام");
-            apps = new ArrayList<>();
-        }
-        SessLog.add(this, "قائمة التطبيقات: " + apps.size() + " تطبيق");
-        List<String[]> rows = new ArrayList<>();
-        for (ResolveInfo ri : apps) {
-            if (ri == null || ri.activityInfo == null || ri.activityInfo.packageName == null) {
-                continue;
-            }
-            String pkg = ri.activityInfo.packageName;
-            String label;
-            try {
-                label = String.valueOf(ri.loadLabel(pm));
-            } catch (Throwable e) {
-                label = pkg;
-            }
-            rows.add(new String[]{label, pkg});
-        }
-        Collections.sort(rows, new Comparator<String[]>() {
+        final PackageManager pm = getPackageManager();
+        new Thread(new Runnable() {
             @Override
-            public int compare(String[] a, String[] b) {
-                return a[0].compareToIgnoreCase(b[0]);
+            public void run() {
+                final List<String[]> rows = new ArrayList<>();
+                int total = 0;
+                try {
+                    List<ResolveInfo> apps = pm.queryIntentActivities(
+                            new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
+                    if (apps != null) {
+                        total = apps.size();
+                        for (ResolveInfo ri : apps) {
+                            if (ri == null || ri.activityInfo == null || ri.activityInfo.packageName == null) {
+                                continue;
+                            }
+                            String pkg = ri.activityInfo.packageName;
+                            String label;
+                            try {
+                                label = String.valueOf(ri.loadLabel(pm));
+                            } catch (Throwable e) {
+                                label = pkg;
+                            }
+                            rows.add(new String[]{label, pkg});
+                        }
+                    }
+                } catch (Throwable e) {
+                    SessLog.add(AppsActivity.this, "قائمة التطبيقات فشلت: " + e);
+                }
+                Collections.sort(rows, new Comparator<String[]>() {
+                    @Override
+                    public int compare(String[] a, String[] b) {
+                        return a[0].compareToIgnoreCase(b[0]);
+                    }
+                });
+                final int count = total;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        labels.clear();
+                        pkgs.clear();
+                        blocked.clear();
+                        for (String[] r : rows) {
+                            labels.add(r[0]);
+                            pkgs.add(r[1]);
+                            blocked.add(Policy.blockedReason(r[1]));
+                        }
+                        loaded = true;
+                        SessLog.add(AppsActivity.this, "قائمة التطبيقات: " + count + " تطبيق");
+                        render();
+                    }
+                });
             }
-        });
-        for (String[] r : rows) {
-            labels.add(r[0]);
-            pkgs.add(r[1]);
-            blocked.add(Policy.blockedReason(r[1]));
-        }
+        }).start();
     }
 
     private void render() {
         listBox.removeAllViews();
+        if (!loaded) {
+            listBox.addView(Ds.empty(this, "shield", "بنجهّز القائمة", "ثانية واحدة…", null, null));
+            return;
+        }
         String q = search == null ? "" : search.getText().toString().trim().toLowerCase();
         int shown = 0;
+        int matched = 0;
         java.util.Set<String> allowedNow = Policy.allowed(this);
         int allowedCount = allowedNow.size();
         for (int i = 0; i < pkgs.size(); i++) {
@@ -224,6 +255,10 @@ public class AppsActivity extends Activity {
             if (!q.isEmpty() && !label.toLowerCase().contains(q) && !pkg.toLowerCase().contains(q)) {
                 continue;
             }
+            matched++;
+            if (shown >= limit) {
+                continue;
+            }
             try {
                 listBox.addView(row(label, pkg, isBlocked, isAllowed));
                 listBox.addView(Ds.divider(this));
@@ -232,9 +267,20 @@ public class AppsActivity extends Activity {
                 SessLog.add(this, "صف تطبيق فشل: " + pkg + " " + rowError);
             }
         }
-        if (shown == 0) {
+        if (matched == 0) {
             listBox.addView(Ds.empty(this, "shield", "مفيش نتايج",
                     "جرّب كلمة تانية، أو غيّر الفلتر.", null, null));
+        } else if (matched > shown) {
+            TextView more = Ds.button(this, "المزيد (" + (matched - shown) + " فاضل)", Ds.BTN_OUTLINED);
+            more.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    limit += PAGE;
+                    render();
+                }
+            });
+            listBox.addView(more);
         }
         int blockedCount = 0;
         for (String b : blocked) {
@@ -242,7 +288,7 @@ public class AppsActivity extends Activity {
                 blockedCount++;
             }
         }
-        countLine.setText(shown + " معروض · " + allowedCount + " مسموح · " + blockedCount + " محمي");
+        countLine.setText(shown + " من " + matched + " · " + allowedCount + " مسموح · " + blockedCount + " محمي");
         styleChip(chipAll, filter == F_ALL);
         styleChip(chipAllowed, filter == F_ALLOWED);
         styleChip(chipProtected, filter == F_PROTECTED);
