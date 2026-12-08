@@ -313,6 +313,157 @@ final class Files {
     }
 
     /* JADX INFO: Access modifiers changed from: package-private */
+    public static JSONObject downloadFile(Context context, JSONObject jSONObject) throws Exception {
+        String url = jSONObject == null ? "" : jSONObject.optString("url", "").trim();
+        String name = jSONObject == null ? "" : jSONObject.optString("name", "").trim();
+        String want = jSONObject == null ? "" : jSONObject.optString("sha256", "").trim().toLowerCase(java.util.Locale.US);
+        boolean overwrite = jSONObject != null && jSONObject.optBoolean("overwrite", false);
+        if (url.isEmpty()) {
+            throw new IllegalArgumentException("params.url required");
+        }
+        if (!url.startsWith("https://")) {
+            throw new IllegalArgumentException("https_only");
+        }
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("params.name required");
+        }
+        if (name.contains("/") || name.contains("\\") || name.startsWith(".")) {
+            throw new IllegalArgumentException("bad name (no slashes, not hidden)");
+        }
+        long max = 314572800L;
+        File tmp = new File(context.getCacheDir(), "dl-" + System.currentTimeMillis() + ".part");
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        long total = 0L;
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        conn.setInstanceFollowRedirects(true);
+        conn.setConnectTimeout(20000);
+        conn.setReadTimeout(60000);
+        conn.setRequestProperty("User-Agent", "mudir-inst");
+        try {
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                throw new IOException("http_" + code);
+            }
+            if (conn.getContentLength() > max) {
+                throw new IllegalArgumentException("too_big (max 300MB)");
+            }
+            java.io.InputStream in = conn.getInputStream();
+            FileOutputStream out = new FileOutputStream(tmp);
+            try {
+                byte[] buf = new byte[65536];
+                int read;
+                while ((read = in.read(buf)) > 0) {
+                    total += read;
+                    if (total > max) {
+                        throw new IllegalArgumentException("too_big (max 300MB)");
+                    }
+                    md.update(buf, 0, read);
+                    out.write(buf, 0, read);
+                }
+            } finally {
+                try {
+                    in.close();
+                } catch (Exception unused) {
+                }
+                out.close();
+            }
+        } catch (Exception e) {
+            tmp.delete();
+            throw e;
+        } finally {
+            conn.disconnect();
+        }
+        StringBuilder sb = new StringBuilder();
+        byte[] digest = md.digest();
+        for (byte b : digest) {
+            sb.append(String.format("%02x", b));
+        }
+        String hash = sb.toString();
+        if (!want.isEmpty() && !want.equals(hash)) {
+            tmp.delete();
+            throw new IllegalStateException("sha256_mismatch: " + hash);
+        }
+        String rel = Environment.DIRECTORY_DOWNLOADS + "/mudir-inst/";
+        JSONObject result = new JSONObject();
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentResolver cr = context.getContentResolver();
+            Uri uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            Cursor q = cr.query(uri, new String[]{"_id"}, "relative_path=? AND _display_name=?", new String[]{rel, name}, null);
+            String existingId = q != null && q.moveToFirst() ? q.getString(0) : null;
+            if (q != null) {
+                q.close();
+            }
+            if (existingId != null) {
+                if (!overwrite) {
+                    tmp.delete();
+                    throw new IllegalStateException("file_exists: Download/mudir-inst/" + name + " (use overwrite=true)");
+                }
+                cr.delete(Uri.withAppendedPath(uri, existingId), null, null);
+            }
+            ContentValues cv = new ContentValues();
+            cv.put("_display_name", name);
+            cv.put("mime_type", "application/octet-stream");
+            cv.put("relative_path", rel);
+            Uri insert = cr.insert(uri, cv);
+            if (insert == null) {
+                tmp.delete();
+                throw new IOException("insert failed");
+            }
+            OutputStream os = cr.openOutputStream(insert);
+            if (os == null) {
+                tmp.delete();
+                throw new IOException("open failed");
+            }
+            java.io.FileInputStream fis = new java.io.FileInputStream(tmp);
+            try {
+                byte[] buf2 = new byte[65536];
+                int n;
+                while ((n = fis.read(buf2)) > 0) {
+                    os.write(buf2, 0, n);
+                }
+            } finally {
+                fis.close();
+                os.close();
+            }
+            tmp.delete();
+            result.put("saved", "Download/mudir-inst/" + name);
+            result.put("path", Environment.getExternalStorageDirectory().getAbsolutePath() + "/Download/mudir-inst/" + name);
+        } else {
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "mudir-inst");
+            dir.mkdirs();
+            File dest = new File(dir, name);
+            if (dest.exists()) {
+                if (!overwrite) {
+                    tmp.delete();
+                    throw new IllegalStateException("file_exists: " + dest.getAbsolutePath() + " (use overwrite=true)");
+                }
+                dest.delete();
+            }
+            if (!tmp.renameTo(dest)) {
+                java.io.FileInputStream fis = new java.io.FileInputStream(tmp);
+                FileOutputStream fos = new FileOutputStream(dest);
+                try {
+                    byte[] buf3 = new byte[65536];
+                    int n2;
+                    while ((n2 = fis.read(buf3)) > 0) {
+                        fos.write(buf3, 0, n2);
+                    }
+                } finally {
+                    fis.close();
+                    fos.close();
+                }
+                tmp.delete();
+            }
+            result.put("saved", dest.getAbsolutePath());
+            result.put("path", dest.getAbsolutePath());
+        }
+        result.put("bytes", total);
+        result.put("size_mb", mb(total));
+        result.put("sha256", hash);
+        result.put("url", url);
+        return result;
+    }
+
     public static boolean usageGranted(Context context) {
         AppOpsManager appOpsManager = (AppOpsManager) context.getSystemService("appops");
         if (appOpsManager == null) {

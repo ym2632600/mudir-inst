@@ -16,7 +16,7 @@ import org.json.JSONObject;
 /* JADX INFO: Access modifiers changed from: package-private */
 /* loaded from: classes.dex */
 public final class Mutation {
-    static final String[] TYPES = {"delete_file", "move_file", "uninstall_app", "set_brightness", "set_screen_timeout", "set_ringer", "set_volume"};
+    static final String[] TYPES = {"download_file", "delete_file", "move_file", "uninstall_app", "set_brightness", "set_screen_timeout", "set_ringer", "set_volume"};
 
     static String ringerName(int i) {
         return i == 2 ? "عادي" : i == 1 ? "اهتزاز" : "صامت";
@@ -39,6 +39,24 @@ public final class Mutation {
     /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
     public static String detail(Context context, String str, JSONObject jSONObject) throws Exception {
         char c;
+        if ("download_file".equals(str)) {
+            String dUrl = jSONObject == null ? "" : jSONObject.optString("url", "").trim();
+            String dName = jSONObject == null ? "" : jSONObject.optString("name", "").trim();
+            String dSha = jSONObject == null ? "" : jSONObject.optString("sha256", "").trim();
+            if (!dUrl.startsWith("https://")) {
+                throw new IllegalArgumentException("الرابط لازم يبدأ بـhttps");
+            }
+            if (dName.isEmpty() || dName.contains("/") || dName.contains("\\")) {
+                throw new IllegalArgumentException("اسم الملف مطلوب، بدون مسارات");
+            }
+            StringBuilder sbD = new StringBuilder("سينزل ملف من الإنترنت ويُكتب في مجلد التنزيلات:");
+            sbD.append("\n\nالاسم: ").append(dName);
+            sbD.append("\nمن: ").append(dUrl);
+            sbD.append("\nإلى: Download/mudir-inst/").append(dName);
+            sbD.append(dSha.isEmpty() ? "\n\nبدون بصمة محددة: الملف هيُكتب زي ما نزل." : "\n\nهيُتحقق من بصمة SHA-256 قبل الحفظ، ولو مش مطابقة الملف بيتمسح.");
+            sbD.append("\n\nأقصى حجم: 300 م.ب");
+            return sbD.toString();
+        }
         str.hashCode();
         switch (str.hashCode()) {
             case -1208379046:
@@ -160,6 +178,9 @@ public final class Mutation {
     /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
     public static JSONObject run(Context context, String str, JSONObject jSONObject) throws Exception {
         char c;
+        if ("download_file".equals(str)) {
+            return Files.downloadFile(context, jSONObject);
+        }
         str.hashCode();
         switch (str.hashCode()) {
             case -1208379046:

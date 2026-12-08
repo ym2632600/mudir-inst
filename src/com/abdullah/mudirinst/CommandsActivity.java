@@ -26,7 +26,7 @@ public class CommandsActivity extends Activity {
             {"متصفح", "جلسة متصفح على الشاشة، وبتقفل لوحدها بعد ١٠ دقايق",
                     "browser_open browser_click browser_type browser_scroll browser_back browser_close browser_fill_login browser_save_login"},
             {"تغيير على الجهاز", "بتغيّر حاجة فعلية، وكلها بتمر على موافقتك أو على القواعد اللي سمحت بيها",
-                    "write_file delete_file move_file uninstall_app install_app set_brightness set_screen_timeout set_ringer set_volume ring_phone"},
+                    "write_file download_file delete_file move_file uninstall_app install_app set_brightness set_screen_timeout set_ringer set_volume ring_phone"},
     };
 
     private LinearLayout listBox;
