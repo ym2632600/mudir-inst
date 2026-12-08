@@ -288,7 +288,7 @@ public class AppsActivity extends Activity {
                 blockedCount++;
             }
         }
-        countLine.setText(shown + " من " + matched + " · " + allowedCount + " مسموح · " + blockedCount + " محمي");
+        countLine.setText(shown + " من " + matched + "، " + allowedCount + " مسموح، " + blockedCount + " محمي");
         styleChip(chipAll, filter == F_ALL);
         styleChip(chipAllowed, filter == F_ALLOWED);
         styleChip(chipProtected, filter == F_PROTECTED);

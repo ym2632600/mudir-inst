@@ -68,7 +68,7 @@ public class WatcherService extends Service {
     @Override // android.app.Service
     public int onStartCommand(Intent intent, int i, int i2) {
         channels(this);
-        startForeground(1, builder(this, CH_SVC).setSmallIcon(R.drawable.ic_stat).setContentTitle("مدير inst يستمع للمهام").setContentText("لا يتم تنفيذ أي شيء إلا بعد موافقتك").setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).build());
+        startForeground(1, builder(this, CH_SVC).setSmallIcon(R.drawable.ic_stat).setContentTitle("Mudir بيستمع للمهام").setContentText("لا يتم تنفيذ أي شيء إلا بعد موافقتك").setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).build());
         if (!Tasks.enabled(this) || !Pair.linked(this)) {
             stopSelf();
             return 2;

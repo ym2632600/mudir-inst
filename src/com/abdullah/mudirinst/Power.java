@@ -44,7 +44,7 @@ public class Power {
             try {
                 a.startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             } catch (Exception e2) {
-                Toast.makeText(a, "افتح إعدادات النظام ← البطارية ← توفير الطاقة ← مدير إنست", Toast.LENGTH_LONG).show();
+                Toast.makeText(a, "افتح إعدادات النظام ← البطارية ← توفير الطاقة ← Mudir", Toast.LENGTH_LONG).show();
             }
         }
     }

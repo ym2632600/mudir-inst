@@ -24,6 +24,14 @@ final class Theme {
     static final int OUTLINE_SOFT = 0xFF1D232E;
     static final int SCRIM = 0xCC05070A;
 
+    // ===== زجاج =====
+    // التعبئة 6.2% أبيض والحد 7.5%، وحد علوي أفتح 19% — نفس أرقام الموك.
+    static final int GLASS_FILL = 0x10FFFFFF;
+    static final int GLASS_FILL_STRONG = 0x1FFFFFFF;
+    static final int GLASS_RIM = 0x13FFFFFF;
+    static final int GLASS_RIM_TOP = 0x30FFFFFF;
+    static final int GLASS_SHEEN = 0x14FFFFFF;
+
     // ===== نص =====
     static final int INK = 0xFFECEEF2;         // 16.85 على BG · 15.74 على S1
     static final int INK2 = 0xFFA7B0BE;        // 8.94 على BG · 8.35 على S1
@@ -48,9 +56,9 @@ final class Theme {
     static final int SP6 = 32;
 
     // ===== أنصاف الأقطار =====
-    static final int R_CARD = 20;
-    static final int R_ROW = 16;
-    static final int R_BTN = 14;
+    static final int R_CARD = 24;
+    static final int R_ROW = 18;
+    static final int R_BTN = 24;
     static final int R_SHEET = 28;
     static final int R_CHIP = 10;
 

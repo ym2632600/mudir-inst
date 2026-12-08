@@ -84,15 +84,18 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
 
-        LinearLayout root = Ds.column(this);
-        root.setBackgroundColor(Theme.BG);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(Ds.glassField(this));
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
         content = new FrameLayout(this);
-        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
         navBar = buildNav();
-        root.addView(navBar, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(-1, -2);
+        navLp.gravity = Gravity.BOTTOM;
+        navLp.setMargins(Theme.dp(this, Theme.SP3), 0, Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP3));
+        root.addView(navBar, navLp);
         setContentView(root);
         applyInsets(root);
 
@@ -116,8 +119,14 @@ public class MainActivity extends Activity {
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 int top = insets.getSystemWindowInsetTop();
                 int bottom = insets.getSystemWindowInsetBottom();
-                navBar.setPadding(0, 0, 0, bottom);
-                content.setPadding(0, top, 0, 0);
+                ViewGroup.LayoutParams lp = navBar.getLayoutParams();
+                if (lp instanceof FrameLayout.LayoutParams) {
+                    ((FrameLayout.LayoutParams) lp).bottomMargin =
+                            Theme.dp(MainActivity.this, Theme.SP3) + bottom;
+                    navBar.setLayoutParams(lp);
+                }
+                // المحتوى بيقف قبل الكبسولة: ارتفاعها + هامشها + إنست النظام، فمفيش حاجة تحتها
+                content.setPadding(0, top, 0, Theme.dp(MainActivity.this, 64 + Theme.SP3) + bottom);
                 return insets;
             }
         });
@@ -130,16 +139,17 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildNav() {
         LinearLayout bar = Ds.row(this);
-        bar.setBackgroundColor(Theme.BG);
-        bar.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
-                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
+        bar.setBackground(Ds.glass(this, Theme.R_SHEET, true));
+        bar.setElevation(Theme.dp(this, 8));
+        bar.setPadding(Theme.dp(this, 6), Theme.dp(this, 6),
+                Theme.dp(this, 6), Theme.dp(this, 6));
         View top = new View(this);
         top.setBackgroundColor(Theme.OUTLINE_SOFT);
         for (int i = 0; i < TAB_LABELS.length; i++) {
             final int index = i;
             LinearLayout item = Ds.column(this);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(Theme.dp(this, 56));
+            item.setMinimumHeight(Theme.dp(this, 52));
             item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(0x00000000, Theme.R_ROW, this)));
             item.setClickable(true);
             item.setContentDescription(TAB_LABELS[i]);
@@ -169,6 +179,8 @@ public class MainActivity extends Activity {
             TextView label = (TextView) item.getChildAt(1);
             icon.setImageDrawable(Icons.of(this, TAB_ICONS[i], active ? Theme.ACCENT : Theme.INK3, 22));
             label.setTextColor(active ? Theme.INK : Theme.INK3);
+            item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(
+                    active ? 0x1FFFC24B : 0x00000000, Theme.R_ROW, this)));
         }
     }
 
@@ -232,8 +244,10 @@ public class MainActivity extends Activity {
         LinearLayout page = page();
         s.addView(page);
 
-        TextView brand = Ds.text(this, "مدير إنست", Theme.MICRO, Theme.ACCENT, true);
-        brand.setLetterSpacing(0.14f);
+        TextView brand = Ds.text(this, "MUDIR", Theme.MICRO, Theme.ACCENT, true);
+        brand.setLetterSpacing(0.22f);
+        brand.setTextDirection(View.TEXT_DIRECTION_LTR);
+        brand.setGravity(Gravity.START);
         page.addView(brand);
 
         statusText = Ds.text(this, "…", Theme.HEADLINE, Theme.INK, true);
@@ -994,7 +1008,7 @@ public class MainActivity extends Activity {
                 page.addView(groupCard);
                 firstInGroup = true;
             }
-            TextView chip = Ds.chip(this, p.granted ? "مفعّل" : "ناقص", p.granted ? "ok" : "warn");
+            TextView chip = Ds.chip(this, p.granted ? "مسموح" : "ناقص", p.granted ? "ok" : "neutral");
             LinearLayout row = Ds.listRow(this, null, p.title, p.why, chip, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

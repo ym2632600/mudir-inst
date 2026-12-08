@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_desc">يسمح لمدير inst بقراءة شاشة التطبيق المسموح به والضغط والكتابة فيه، فقط داخل جلسة وافقت عليها (10 دقائق) وبحدود التطبيقات التي أضفتها. لا يعمل خارج الجلسة.</string>
-    <string name="app_name">مدير inst</string>
+    <string name="a11y_desc">يسمح لتطبيق Mudir بقراءة شاشة التطبيق المسموح به والضغط والكتابة فيه، فقط داخل جلسة وافقت عليها (10 دقائق) وبحدود التطبيقات التي أضفتها. لا يعمل خارج الجلسة.</string>
+    <string name="app_name">Mudir</string>
 </resources>

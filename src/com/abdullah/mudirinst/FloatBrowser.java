@@ -204,7 +204,7 @@ public class FloatBrowser implements Sess.Host {
         linearLayout2.setBackgroundResource(R.drawable.bg_titlebar);
         TextView textView = new TextView(applicationContext);
         this.title = textView;
-        textView.setText("مدير inst");
+        textView.setText("Mudir");
         this.title.setTextColor(Theme.INK);
         this.title.setTextSize(13.0f);
         this.title.setTypeface(createFromAsset);

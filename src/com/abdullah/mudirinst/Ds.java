@@ -9,6 +9,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -70,6 +71,41 @@ final class Ds {
         GradientDrawable d = shape(fill, radiusDp, c);
         d.setStroke(Theme.dp(c, 1), strokeColor);
         return d;
+    }
+
+    /** سطح زجاج: تعبئة شفافة + حد 1dp + لمعة من فوق. */
+    static Drawable glass(Context c, int radiusDp, boolean topSheen) {
+        int r = Theme.dp(c, radiusDp);
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(Theme.GLASS_FILL);
+        base.setCornerRadius(r);
+        base.setStroke(Math.max(1, Theme.dp(c, 1)), Theme.GLASS_RIM);
+        if (!topSheen) {
+            return base;
+        }
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Theme.GLASS_RIM_TOP, Theme.GLASS_SHEEN, 0x00FFFFFF});
+        sheen.setCornerRadius(r);
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{base, sheen});
+        ld.setLayerInset(1, Theme.dp(c, 1), Theme.dp(c, 1), Theme.dp(c, 1), Theme.dp(c, 1));
+        return ld;
+    }
+
+    /** خلفية الشاشة: أسود + إضاءة رمادية باهتة عشان الزجاج يبان. */
+    static Drawable glassField(Context c) {
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(Theme.BG);
+        GradientDrawable top = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x00FFFFFF, 0x0DFFFFFF});
+        top.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        top.setGradientCenter(0.82f, -0.05f);
+        top.setGradientRadius(c.getResources().getDisplayMetrics().heightPixels * 0.62f);
+        GradientDrawable bottom = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x09FFFFFF, 0x00FFFFFF});
+        bottom.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        bottom.setGradientCenter(0.18f, 1.05f);
+        bottom.setGradientRadius(c.getResources().getDisplayMetrics().heightPixels * 0.55f);
+        return new LayerDrawable(new Drawable[]{base, top, bottom});
     }
 
     static Drawable ripple(int rippleColor, Drawable content) {
@@ -145,7 +181,7 @@ final class Ds {
 
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        l.setBackground(shape(Theme.S1, Theme.R_CARD, Theme.OUTLINE_SOFT, c));
+        l.setBackground(glass(c, Theme.R_CARD, true));
         l.setPadding(Theme.dp(c, 18), Theme.dp(c, 16), Theme.dp(c, 18), Theme.dp(c, 16));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, 0, 0, Theme.dp(c, Theme.SP3));
@@ -196,7 +232,7 @@ final class Ds {
                 fg = Theme.ON_ACCENT;
                 break;
             case BTN_TONAL:
-                bg = Theme.S2;
+                bg = Theme.GLASS_FILL_STRONG;
                 fg = Theme.INK;
                 break;
             case BTN_DANGER:
@@ -232,10 +268,13 @@ final class Ds {
     /** شيبس حالة: خلفية من اللون بشفافية 14% ونص باللون الكامل. */
     static TextView chip(Context c, String label, String tone) {
         int color = Theme.toneColor(tone);
+        if ("neutral".equals(tone)) {
+            color = Theme.INK3;
+        }
         TextView v = text(c, label, Theme.MICRO, color, true);
         v.setGravity(Gravity.CENTER);
         v.setPadding(Theme.dp(c, 10), Theme.dp(c, 4), Theme.dp(c, 10), Theme.dp(c, 4));
-        v.setBackground(shape(blend(color, Theme.S1, 0.14f), Theme.R_CHIP, c));
+        v.setBackground(shape(blend(color, Theme.BG, "neutral".equals(tone) ? 0.10f : 0.14f), Theme.R_CHIP, c));
         return v;
     }
 

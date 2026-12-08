@@ -147,7 +147,7 @@ public class CheckActivity extends Activity {
     static JSONArray checks(Context c) {
         JSONArray out = new JSONArray();
         add(out, "إمكانية الوصول", UiService.enabled(),
-                UiService.enabled() ? "الخدمة مفعّلة" : "فعّلها من إعدادات النظام ← إمكانية الوصول ← مدير إنست");
+                UiService.enabled() ? "الخدمة مفعّلة" : "فعّلها من إعدادات النظام ← إمكانية الوصول ← Mudir");
         add(out, "الاستماع للأوامر", Tasks.enabled(c),
                 Tasks.enabled(c) ? "مفتوح من التطبيق" : "مقفول: افتحه من الرئيسية");
         boolean notif = true;
@@ -180,7 +180,7 @@ public class CheckActivity extends Activity {
         } catch (Exception ignored) {
         }
         add(out, "تعديل إعدادات النظام", canWrite,
-                canWrite ? "مسموح (سطوع، مهلة الشاشة، نغمة)" : "من إعدادات النظام ← تطبيقات ← مدير إنست ← تعديل إعدادات النظام");
+                canWrite ? "مسموح (سطوع، مهلة الشاشة، نغمة)" : "من إعدادات النظام ← تطبيقات ← Mudir ← تعديل إعدادات النظام");
         boolean overlay = FloatBrowser.canShow(c);
         add(out, "الرسم فوق التطبيقات", overlay,
                 overlay ? "مسموح (المتصفح العائم)" : "اسمح بالرسم فوق التطبيقات من إعدادات النظام");
