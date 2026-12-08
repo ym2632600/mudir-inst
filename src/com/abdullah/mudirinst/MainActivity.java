@@ -429,7 +429,7 @@ public class MainActivity extends Activity {
     }
 
     /** تحويل أي JSON لسطور مقروءة، مهما كان نوع التقرير. */
-    private static String flatten(Object o, String prefix) {
+    static String flatten(Object o, String prefix) {
         StringBuilder sb = new StringBuilder();
         if (o instanceof org.json.JSONObject) {
             org.json.JSONObject j = (org.json.JSONObject) o;
