@@ -1,0 +1,599 @@
+package com.abdullah.mudirinst;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * مكوّنات الواجهة. كل الشاشات بتبني منها، فمفيش لون أو مقاس مكتوب جوه شاشة.
+ */
+final class Ds {
+    private static Typeface regularFace;
+    private static Typeface boldFace;
+
+    private Ds() {
+    }
+
+    static synchronized Typeface regular(Context c) {
+        if (regularFace == null) {
+            try {
+                regularFace = Typeface.createFromAsset(c.getAssets(), "Tajawal-Medium.ttf");
+            } catch (Throwable e) {
+                regularFace = Typeface.DEFAULT;
+            }
+        }
+        return regularFace;
+    }
+
+    static synchronized Typeface bold(Context c) {
+        if (boldFace == null) {
+            try {
+                boldFace = Typeface.createFromAsset(c.getAssets(), "Tajawal-Bold.ttf");
+            } catch (Throwable e) {
+                boldFace = Typeface.DEFAULT_BOLD;
+            }
+        }
+        return boldFace;
+    }
+
+    // ===== أدوات =====
+
+    static int blend(int fg, int bg, float alpha) {
+        int r = Math.round(((fg >> 16) & 0xFF) * alpha + ((bg >> 16) & 0xFF) * (1 - alpha));
+        int g = Math.round(((fg >> 8) & 0xFF) * alpha + ((bg >> 8) & 0xFF) * (1 - alpha));
+        int b = Math.round((fg & 0xFF) * alpha + (bg & 0xFF) * (1 - alpha));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    static GradientDrawable shape(int fill, int radiusDp, Context c) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(Theme.dp(c, radiusDp));
+        return d;
+    }
+
+    static GradientDrawable shape(int fill, int radiusDp, int strokeColor, Context c) {
+        GradientDrawable d = shape(fill, radiusDp, c);
+        d.setStroke(Theme.dp(c, 1), strokeColor);
+        return d;
+    }
+
+    static Drawable ripple(int rippleColor, Drawable content) {
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, null);
+    }
+
+    static View spacer(Context c, int dp) {
+        View v = new View(c);
+        v.setLayoutParams(new LinearLayout.LayoutParams(1, Theme.dp(c, dp)));
+        return v;
+    }
+
+    static View hSpacer(Context c, int dp) {
+        View v = new View(c);
+        v.setLayoutParams(new LinearLayout.LayoutParams(Theme.dp(c, dp), 1));
+        return v;
+    }
+
+    // ===== نص =====
+
+    static TextView text(Context c, String s, float sizeSp, int color, boolean bold) {
+        TextView v = new TextView(c);
+        v.setText(s);
+        v.setTextSize(sizeSp);
+        v.setTextColor(color);
+        v.setTypeface(bold ? bold(c) : regular(c));
+        v.setTextDirection(View.TEXT_DIRECTION_RTL);
+        v.setLineSpacing(0f, 1.28f);
+        v.setIncludeFontPadding(false);
+        return v;
+    }
+
+    static TextView headline(Context c, String s) {
+        TextView v = text(c, s, Theme.HEADLINE, Theme.INK, true);
+        v.setLineSpacing(0f, 1.18f);
+        return v;
+    }
+
+    static TextView title(Context c, String s) {
+        return text(c, s, Theme.TITLE, Theme.INK, true);
+    }
+
+    static TextView subtitle(Context c, String s) {
+        return text(c, s, Theme.SUBTITLE, Theme.INK, true);
+    }
+
+    static TextView body(Context c, String s) {
+        return text(c, s, Theme.BODY, Theme.INK2, false);
+    }
+
+    static TextView meta(Context c, String s) {
+        return text(c, s, Theme.META, Theme.INK3, false);
+    }
+
+    static TextView micro(Context c, String s) {
+        return text(c, s, Theme.MICRO, Theme.INK3, true);
+    }
+
+    // ===== حاويات =====
+
+    static LinearLayout column(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout row(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout card(Context c) {
+        LinearLayout l = column(c);
+        l.setBackground(shape(Theme.S1, Theme.R_CARD, Theme.OUTLINE_SOFT, c));
+        l.setPadding(Theme.dp(c, 18), Theme.dp(c, 16), Theme.dp(c, 18), Theme.dp(c, 16));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, 0, 0, Theme.dp(c, Theme.SP3));
+        l.setLayoutParams(p);
+        return l;
+    }
+
+    /** عنوان قسم: نص + عدّاد اختياري على اليسار. */
+    static LinearLayout section(Context c, String label, String trailing) {
+        LinearLayout l = row(c);
+        TextView t = title(c, label);
+        l.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (trailing != null && !trailing.isEmpty()) {
+            TextView m = micro(c, trailing);
+            m.setTextColor(Theme.INK3);
+            l.addView(m);
+        }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(Theme.dp(c, 2), Theme.dp(c, Theme.SP5), Theme.dp(c, 2), Theme.dp(c, Theme.SP3));
+        l.setLayoutParams(p);
+        return l;
+    }
+
+    static View divider(Context c) {
+        View v = new View(c);
+        v.setBackgroundColor(Theme.OUTLINE_SOFT);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Math.max(1, Theme.dp(c, 0.6f)));
+        p.setMargins(Theme.dp(c, 18), 0, Theme.dp(c, 18), 0);
+        v.setLayoutParams(p);
+        return v;
+    }
+
+    // ===== أزرار =====
+
+    static final int BTN_FILLED = 0;
+    static final int BTN_TONAL = 1;
+    static final int BTN_OUTLINED = 2;
+    static final int BTN_TEXT = 3;
+    static final int BTN_DANGER = 4;
+
+    static TextView button(Context c, String label, int style) {
+        int bg;
+        int fg;
+        int radius = Theme.R_BTN;
+        switch (style) {
+            case BTN_FILLED:
+                bg = Theme.ACCENT;
+                fg = Theme.ON_ACCENT;
+                break;
+            case BTN_TONAL:
+                bg = Theme.S2;
+                fg = Theme.INK;
+                break;
+            case BTN_DANGER:
+                bg = Theme.DANGER_FILL;
+                fg = Theme.ON_DANGER;
+                break;
+            case BTN_TEXT:
+                bg = 0x00000000;
+                fg = Theme.ACCENT;
+                radius = 0;
+                break;
+            default:
+                bg = 0x00000000;
+                fg = Theme.INK;
+                break;
+        }
+        TextView b = text(c, label, Theme.BODY + 1f, fg, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(Theme.dp(c, 18), 0, Theme.dp(c, 18), 0);
+        GradientDrawable base = style == BTN_OUTLINED
+                ? shape(0x00000000, radius, Theme.OUTLINE, c)
+                : shape(bg, radius, c);
+        b.setBackground(ripple(style == BTN_FILLED ? 0x33000000 : 0x24FFFFFF, base));
+        b.setClickable(true);
+        b.setFocusable(true);
+        b.setMinHeight(Theme.dp(c, 48));
+        b.setMinWidth(Theme.dp(c, 48));
+        b.setGravity(Gravity.CENTER);
+        b.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(c, 48)));
+        return b;
+    }
+
+    /** شيبس حالة: خلفية من اللون بشفافية 14% ونص باللون الكامل. */
+    static TextView chip(Context c, String label, String tone) {
+        int color = Theme.toneColor(tone);
+        TextView v = text(c, label, Theme.MICRO, color, true);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(Theme.dp(c, 10), Theme.dp(c, 4), Theme.dp(c, 10), Theme.dp(c, 4));
+        v.setBackground(shape(blend(color, Theme.S1, 0.14f), Theme.R_CHIP, c));
+        return v;
+    }
+
+    /** حقل إدخال: سطح S2 بحد 1dp، وحالة تركيز بحد بلون الـaccent. */
+    static EditText field(Context c, String hint) {
+        EditText e = new EditText(c);
+        e.setHint(hint);
+        e.setHintTextColor(Theme.INK3);
+        e.setTextColor(Theme.INK);
+        e.setTextSize(Theme.SUBTITLE);
+        e.setTypeface(regular(c));
+        e.setBackground(shape(Theme.S2, Theme.R_ROW, Theme.OUTLINE, c));
+        e.setPadding(Theme.dp(c, Theme.SP4), Theme.dp(c, Theme.SP3),
+                Theme.dp(c, Theme.SP4), Theme.dp(c, Theme.SP3));
+        e.setTextDirection(View.TEXT_DIRECTION_RTL);
+        e.setGravity(Gravity.TOP | Gravity.RIGHT);
+        e.setLineSpacing(0f, 1.25f);
+        return e;
+    }
+
+    // ===== صفوف =====
+
+    /**
+     * صف قائمة: أيقونة (اختياري) + عنوان + وصف + عنصر على الطرف.
+     * ارتفاع 56dp على الأقل، والتقسيم خط رفيع منزاح.
+     */
+    static LinearLayout listRow(Context c, String icon, String title, String subtitle,
+                                View trailing, View.OnClickListener onClick) {
+        LinearLayout l = row(c);
+        l.setMinimumHeight(Theme.dp(c, 56));
+        l.setPadding(Theme.dp(c, 18), Theme.dp(c, Theme.SP3), Theme.dp(c, 12), Theme.dp(c, Theme.SP3));
+        l.setBackground(ripple(0x1AFFFFFF, shape(0x00000000, 0, c)));
+        if (icon != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(c);
+            iv.setImageDrawable(Icons.of(c, icon, Theme.INK3, 22));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Theme.dp(c, 22), Theme.dp(c, 22));
+            ip.setMarginEnd(Theme.dp(c, Theme.SP3));
+            l.addView(iv, ip);
+        }
+        LinearLayout text = column(c);
+        text.addView(subtitle == null || subtitle.isEmpty()
+                ? text(c, title, Theme.SUBTITLE, Theme.INK, false)
+                : text(c, title, Theme.SUBTITLE, Theme.INK, false));
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView s = text(c, subtitle, Theme.META, Theme.INK3, false);
+            s.setPadding(0, Theme.dp(c, 2), 0, 0);
+            text.addView(s);
+        }
+        l.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (trailing != null) {
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.setMarginStart(Theme.dp(c, Theme.SP2));
+            l.addView(trailing, tp);
+        }
+        if (onClick != null) {
+            l.setOnClickListener(onClick);
+            l.setClickable(true);
+        }
+        return l;
+    }
+
+    static LinearLayout cardWithRows(Context c) {
+        LinearLayout l = column(c);
+        l.setBackground(shape(Theme.S1, Theme.R_CARD, Theme.OUTLINE_SOFT, c));
+        l.setClipToOutline(true);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, 0, 0, Theme.dp(c, Theme.SP3));
+        l.setLayoutParams(p);
+        return l;
+    }
+
+    // ===== سويتش =====
+
+    interface OnToggle {
+        void onToggle(boolean on);
+    }
+
+    static LinearLayout switchRow(Context c, Ds.Toggle t, String title, String subtitle, boolean checked, OnToggle cb) {
+        LinearLayout l = row(c);
+        l.setMinimumHeight(Theme.dp(c, 64));
+        l.setPadding(Theme.dp(c, 18), Theme.dp(c, Theme.SP3), Theme.dp(c, 18), Theme.dp(c, Theme.SP3));
+        LinearLayout text = column(c);
+        text.addView(text(c, title, Theme.SUBTITLE, Theme.INK, false));
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView s = text(c, subtitle, Theme.META, Theme.INK3, false);
+            s.setPadding(0, Theme.dp(c, 2), 0, 0);
+            text.addView(s);
+        }
+        l.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        t.setChecked(checked, false);
+        t.setOnToggle(cb);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Theme.dp(c, 52), Theme.dp(c, 32));
+        tp.setMarginStart(Theme.dp(c, Theme.SP3));
+        l.addView(t, tp);
+        final Ds.Toggle toggle = t;
+        l.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggle.toggle();
+            }
+        });
+        return l;
+    }
+
+    static LinearLayout switchRow(Context c, String title, String subtitle, boolean checked, final OnToggle cb) {
+        LinearLayout l = row(c);
+        l.setMinimumHeight(Theme.dp(c, 64));
+        l.setPadding(Theme.dp(c, 18), Theme.dp(c, Theme.SP3), Theme.dp(c, 18), Theme.dp(c, Theme.SP3));
+        LinearLayout text = column(c);
+        text.addView(text(c, title, Theme.SUBTITLE, Theme.INK, false));
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView s = text(c, subtitle, Theme.META, Theme.INK3, false);
+            s.setPadding(0, Theme.dp(c, 2), 0, 0);
+            text.addView(s);
+        }
+        l.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        final Toggle t = new Toggle(c);
+        t.setChecked(checked, false);
+        t.setOnToggle(cb);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Theme.dp(c, 52), Theme.dp(c, 32));
+        tp.setMarginStart(Theme.dp(c, Theme.SP3));
+        l.addView(t, tp);
+        l.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                t.toggle();
+            }
+        });
+        return l;
+    }
+
+    /** سويتش Material 3: مسار 52×32، مقبض 24، حركة 160ms. */
+    static final class Toggle extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumb = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private float progress;
+        private boolean checked;
+        private OnToggle cb;
+        private ValueAnimator anim;
+
+        Toggle(Context c) {
+            super(c);
+            setClickable(true);
+            setFocusable(true);
+            border.setStyle(Paint.Style.STROKE);
+            border.setStrokeWidth(Theme.dp(c, 1.6f));
+            border.setColor(Theme.OUTLINE);
+        }
+
+        void setOnToggle(OnToggle l) {
+            cb = l;
+        }
+
+        void setChecked(boolean on, boolean animate) {
+            checked = on;
+            float target = on ? 1f : 0f;
+            if (anim != null) {
+                anim.cancel();
+            }
+            if (!animate) {
+                progress = target;
+                invalidate();
+                return;
+            }
+            anim = ValueAnimator.ofFloat(progress, target);
+            anim.setDuration(Theme.DUR_STATE);
+            anim.setInterpolator(new DecelerateInterpolator(1.6f));
+            anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                @Override
+                public void onAnimationUpdate(ValueAnimator a) {
+                    progress = (float) a.getAnimatedValue();
+                    invalidate();
+                }
+            });
+            anim.start();
+        }
+
+        void toggle() {
+            setChecked(!checked, true);
+            if (cb != null) {
+                cb.onToggle(checked);
+            }
+        }
+
+        @Override
+        public void setEnabled(boolean enabled) {
+            super.setEnabled(enabled);
+            setAlpha(enabled ? 1f : 0.45f);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth();
+            float h = getHeight();
+            float r = h / 2f;
+            rect.set(0, 0, w, h);
+            int off = Ds.blend(Theme.S2, Theme.S1, 1f);
+            int on = Theme.ACCENT;
+            int trackColor = Ds.blend(on, off, progress);
+            track.setColor(trackColor);
+            canvas.drawRoundRect(rect, r, r, track);
+            if (progress < 0.02f) {
+                canvas.drawRoundRect(new RectF(0.8f, 0.8f, w - 0.8f, h - 0.8f), r, r, border);
+            }
+            float pad = Theme.dp(getContext(), 4);
+            float d = h - pad * 2;
+            float x = pad + (w - d - pad * 2) * progress;
+            thumb.setColor(progress > 0.5f ? Theme.ON_ACCENT : Theme.INK2);
+            canvas.drawCircle(x + d / 2f, h / 2f, d / 2f, thumb);
+        }
+    }
+
+    // ===== تقدم =====
+
+    static LinearLayout progress(Context c, int done, int total) {
+        LinearLayout l = column(c);
+        LinearLayout head = row(c);
+        TextView t = text(c, done + " من " + total, Theme.SUBTITLE, Theme.INK, true);
+        head.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView pct = micro(c, Math.round(done * 100f / Math.max(1, total)) + "%");
+        pct.setTextColor(Theme.INK3);
+        head.addView(pct);
+        l.addView(head);
+        final Bar bar = new Bar(c);
+        bar.setProgress(total == 0 ? 0 : done / (float) total);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Theme.dp(c, 6));
+        bp.setMargins(0, Theme.dp(c, Theme.SP2), 0, 0);
+        l.addView(bar, bp);
+        return l;
+    }
+
+    static final class Bar extends View {
+        private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float p;
+
+        Bar(Context c) {
+            super(c);
+            bg.setColor(Theme.S2);
+            fg.setColor(Theme.ACCENT);
+        }
+
+        void setProgress(float v) {
+            p = Math.max(0f, Math.min(1f, v));
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float r = getHeight() / 2f;
+            canvas.drawRoundRect(new RectF(0, 0, getWidth(), getHeight()), r, r, bg);
+            if (p > 0) {
+                canvas.drawRoundRect(new RectF(0, 0, getWidth() * p, getHeight()), r, r, fg);
+            }
+        }
+    }
+
+    /** حلقة عدّ تنازلي للمهام اللي بتخلص. */
+    static final class Ring extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float p = 1f;
+
+        Ring(Context c) {
+            super(c);
+            track.setStyle(Paint.Style.STROKE);
+            track.setStrokeWidth(Theme.dp(c, 3));
+            track.setColor(Theme.S2);
+            arc.setStyle(Paint.Style.STROKE);
+            arc.setStrokeWidth(Theme.dp(c, 3));
+            arc.setStrokeCap(Paint.Cap.ROUND);
+            arc.setColor(Theme.WARN);
+        }
+
+        void setProgress(float v) {
+            p = Math.max(0f, Math.min(1f, v));
+            arc.setColor(p < 0.25f ? Theme.DANGER : Theme.WARN);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float inset = Theme.dp(getContext(), 3);
+            RectF r = new RectF(inset, inset, getWidth() - inset, getHeight() - inset);
+            canvas.drawArc(r, 0, 360, false, track);
+            canvas.drawArc(r, -90, 360 * p, false, arc);
+        }
+    }
+
+    // ===== حالات فارغة =====
+
+    static LinearLayout empty(Context c, String icon, String title, String body, String action, View.OnClickListener onClick) {
+        LinearLayout l = column(c);
+        l.setGravity(Gravity.CENTER_HORIZONTAL);
+        l.setPadding(Theme.dp(c, 18), Theme.dp(c, Theme.SP6), Theme.dp(c, 18), Theme.dp(c, Theme.SP6));
+        android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setImageDrawable(Icons.of(c, icon, Theme.OUTLINE, 40));
+        l.addView(iv, new LinearLayout.LayoutParams(Theme.dp(c, 40), Theme.dp(c, 40)));
+        TextView t = text(c, title, Theme.SUBTITLE, Theme.INK, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Theme.dp(c, Theme.SP3), 0, Theme.dp(c, 4));
+        l.addView(t);
+        TextView b = text(c, body, Theme.BODY, Theme.INK3, false);
+        b.setGravity(Gravity.CENTER);
+        l.addView(b);
+        if (action != null) {
+            TextView btn = button(c, action, BTN_TONAL);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, Theme.dp(c, 48));
+            bp.setMargins(0, Theme.dp(c, Theme.SP4), 0, 0);
+            btn.setLayoutParams(bp);
+            btn.setOnClickListener(onClick);
+            l.addView(btn);
+        }
+        return l;
+    }
+
+    /** غلاف بسيط بيحوّل Drawable لخلفية قابلة للـripple. */
+    private static final class IconWrap extends android.graphics.drawable.Drawable {
+        private final Drawable inner;
+
+        IconWrap(Drawable inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            int w = inner.getIntrinsicWidth();
+            int h = inner.getIntrinsicHeight();
+            int cx = (getBounds().width() - w) / 2;
+            int cy = (getBounds().height() - h) / 2;
+            inner.setBounds(cx, cy, cx + w, cy + h);
+            inner.draw(canvas);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            inner.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter cf) {
+            inner.setColorFilter(cf);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    static void setMargins(View v, int start, int top, int end, int bottom, Context c) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) lp;
+            p.setMargins(Theme.dp(c, start), Theme.dp(c, top), Theme.dp(c, end), Theme.dp(c, bottom));
+            v.setLayoutParams(p);
+        }
+    }
+}

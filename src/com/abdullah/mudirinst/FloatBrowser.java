@@ -216,20 +216,20 @@ public class FloatBrowser implements Sess.Host {
             public final void onClick(View view) {
                 FloatBrowser.this.m22lambda$new$1$comabdullahmudirinstFloatBrowser(view);
             }
-        }), new LinearLayout.LayoutParams(dp(32), dp(32)));
+        }), new LinearLayout.LayoutParams(dp(44), dp(44)));
         linearLayout2.addView(ibtn(R.drawable.ic_max, new View.OnClickListener() { // from class: com.abdullah.mudirinst.FloatBrowser$$ExternalSyntheticLambda6
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 FloatBrowser.this.m23lambda$new$2$comabdullahmudirinstFloatBrowser(view);
             }
-        }), new LinearLayout.LayoutParams(dp(32), dp(32)));
+        }), new LinearLayout.LayoutParams(dp(44), dp(44)));
         linearLayout2.addView(ibtn(R.drawable.ic_close, new View.OnClickListener() { // from class: com.abdullah.mudirinst.FloatBrowser$$ExternalSyntheticLambda7
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 Sess.end("أغلق النافذة بنفسه");
             }
-        }), new LinearLayout.LayoutParams(dp(32), dp(32)));
-        this.body.addView(linearLayout2, new LinearLayout.LayoutParams(-1, dp(42)));
+        }), new LinearLayout.LayoutParams(dp(44), dp(44)));
+        this.body.addView(linearLayout2, new LinearLayout.LayoutParams(-1, dp(56)));
         linearLayout2.setOnTouchListener(new Drag());
         LinearLayout linearLayout3 = new LinearLayout(applicationContext);
         this.content = linearLayout3;
@@ -302,7 +302,7 @@ public class FloatBrowser implements Sess.Host {
                 FloatBrowser.this.m25lambda$new$6$comabdullahmudirinstFloatBrowser(view);
             }
         });
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(34), dp(34));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         layoutParams.setMarginEnd(dp(6));
         linearLayout4.addView(button3, layoutParams);
         Button button4 = new Button(applicationContext);
@@ -319,13 +319,13 @@ public class FloatBrowser implements Sess.Host {
                 FloatBrowser.this.m26lambda$new$7$comabdullahmudirinstFloatBrowser(view);
             }
         });
-        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(62), dp(34));
+        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(76), dp(48));
         layoutParams2.setMarginEnd(dp(6));
         linearLayout4.addView(button4, layoutParams2);
-        LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(dp(82), dp(34));
+        LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(dp(96), dp(48));
         layoutParams3.setMarginEnd(dp(6));
         linearLayout4.addView(button2, layoutParams3);
-        linearLayout4.addView(button, new LinearLayout.LayoutParams(dp(64), dp(34)));
+        linearLayout4.addView(button, new LinearLayout.LayoutParams(dp(76), dp(48)));
         this.content.addView(linearLayout4, new LinearLayout.LayoutParams(-1, -2));
         ProgressBar progressBar = new ProgressBar(applicationContext, null, android.R.attr.progressBarStyleHorizontal);
         this.progress = progressBar;
@@ -651,8 +651,8 @@ public class FloatBrowser implements Sess.Host {
             if (action != 2) {
                 return false;
             }
-            FloatBrowser.this.lp.width = Math.max(FloatBrowser.this.dp(150), Math.min(this.startW + ((int) (motionEvent.getRawX() - this.tx)), FloatBrowser.this.screenW));
-            FloatBrowser.this.lp.height = Math.max(FloatBrowser.this.dp(150), Math.min(this.startH + ((int) (motionEvent.getRawY() - this.ty)), (int) (FloatBrowser.this.screenH * 0.95f)));
+            FloatBrowser.this.lp.width = Math.max(FloatBrowser.this.dp(320), Math.min(this.startW + ((int) (motionEvent.getRawX() - this.tx)), FloatBrowser.this.screenW));
+            FloatBrowser.this.lp.height = Math.max(FloatBrowser.this.dp(320), Math.min(this.startH + ((int) (motionEvent.getRawY() - this.ty)), (int) (FloatBrowser.this.screenH * 0.95f)));
             FloatBrowser.this.upd();
             return true;
         }

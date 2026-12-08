@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#ff43d9b8</color>
-    <color name="accent2">#ff7c6cff</color>
-    <color name="bg">#ff121421</color>
-    <color name="bg_dark">#ff0c0e17</color>
-    <color name="card">#ff1c1f30</color>
-    <color name="card2">#ff252941</color>
-    <color name="danger">#ffff5c7a</color>
-    <color name="input">#ff262a3d</color>
-    <color name="text">#fff2f3f7</color>
-    <color name="text_dim">#ff9aa0b5</color>
+    <color name="accent">#ffffc24b</color>
+    <color name="accent2">#ff8a94a3</color>
+    <color name="bg">#ff0a0c10</color>
+    <color name="bg_dark">#ff05070a</color>
+    <color name="card">#ff12151b</color>
+    <color name="card2">#ff191d25</color>
+    <color name="danger">#ffff7a7a</color>
+    <color name="input">#ff191d25</color>
+    <color name="text">#ffeceef2</color>
+    <color name="text_dim">#ffa7b0be</color>
 </resources>

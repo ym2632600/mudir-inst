@@ -4,110 +4,110 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
 import org.json.JSONObject;
 
-/** إعدادات الباكند: بلوك من إنست صاحب الحساب، بيتحقق منه قبل الحفظ، وفيه رجوع بضغطة. */
+/** إعدادات الباكند: البلوك بيتحقق منه قبل الحفظ، والرجوع بضغطة. */
 public class BackendActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private EditText input;
     private TextView status;
-    private TextView current;
-    private Button apply;
-    private Button revert;
+    private TextView apply;
+    private TextView revert;
+    private LinearLayout currentCard;
 
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         Api.init(this);
-        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(Theme.BG);
+        getWindow().setNavigationBarColor(Theme.BG);
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.BLACK);
-        scroll.setLayoutDirection(1);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(1);
-        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 32), Ui.dp(this, 16), Ui.dp(this, 32));
+        scroll.setBackgroundColor(Theme.BG);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root = Ds.column(this);
+        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6),
+                Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6));
         scroll.addView(root);
         setContentView(scroll);
 
-        root.addView(Ui.tv(this, "إعدادات الباكند", 24, Ui.TXT, true));
-        TextView sub = Ui.tv(this, "لو إنست صاحب الحساب بعتلك بلوك إعدادات، الصقه هنا. من غير بلوك التطبيق شغال على الإعدادات الافتراضية زي ما هو.", 14, Ui.MUTED, false);
-        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 20));
+        root.addView(Ds.headline(this, "إعدادات الباكند"));
+        TextView sub = Ds.body(this, "الصق بلوك الإعدادات اللي إنست بعته. التطبيق بيجرّب القاعدة قبل ما يحفظ، ولو فشل بيرجع زي ما كان.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
         root.addView(sub);
 
-        LinearLayout card = Ui.card(this);
-        this.current = Ui.tv(this, "", 14, Ui.MUTED, false);
-        card.addView(this.current);
-        root.addView(card);
+        currentCard = Ds.card(this);
+        root.addView(currentCard);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(0);
-        Button bRules = Ui.btn(this, "انسخ القواعد", Ui.S1, Ui.TXT);
-        Button bScript = Ui.btn(this, "انسخ السكربت", Ui.S1, Ui.TXT);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1f);
-        half.setMargins(0, 0, Ui.dp(this, 6), 0);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1f);
-        row.addView(bRules, half);
-        row.addView(bScript, half2);
-        root.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        bRules.setOnClickListener(new View.OnClickListener() {
+        LinearLayout copies = Ds.row(this);
+        TextView rules = Ds.button(this, "انسخ القواعد", Ds.BTN_TONAL);
+        rules.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        rules.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 copy("القواعد", Bridge.RULES);
             }
         });
-        bScript.setOnClickListener(new View.OnClickListener() {
+        TextView script = Ds.button(this, "انسخ السكربت", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
+        sp.setMarginStart(Theme.dp(this, Theme.SP2));
+        script.setLayoutParams(sp);
+        script.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 copy("السكربت", Bridge.SCRIPT);
             }
         });
+        copies.addView(rules);
+        copies.addView(script);
+        root.addView(copies);
 
-        this.input = new EditText(this);
-        this.input.setHint("MUDIRCFG\n db=...\n key=...\n cmd=...");
-        this.input.setTextColor(Ui.TXT);
-        this.input.setHintTextColor(Ui.MUTED);
-        this.input.setBackgroundColor(Color.parseColor("#141414"));
-        this.input.setTextSize(13);
-        this.input.setMinLines(6);
-        this.input.setGravity(3);
-        this.input.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
-        LinearLayout.LayoutParams lpIn = new LinearLayout.LayoutParams(-1, -2);
-        lpIn.setMargins(0, Ui.dp(this, 8), 0, Ui.dp(this, 12));
-        root.addView(this.input, lpIn);
+        root.addView(Ds.section(this, "البلوك", ""));
+        input = Ds.field(this, "db=https://…\nkey=…\ncmd=https://…");
+        input.setGravity(Gravity.TOP | Gravity.LEFT);
+        input.setTextDirection(View.TEXT_DIRECTION_LTR);
+        input.setMinLines(6);
+        input.setTextSize(Theme.META);
+        root.addView(input, new LinearLayout.LayoutParams(-1, Theme.dp(this, 160)));
 
-        this.apply = Ui.btn(this, "تحقق واحفظ", Ui.S1, Ui.TXT);
-        root.addView(this.apply, new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
-        this.apply.setOnClickListener(new View.OnClickListener() {
+        status = Ds.text(this, "", Theme.BODY, Theme.INK2, false);
+        status.setPadding(Theme.dp(this, 2), Theme.dp(this, Theme.SP3), 0, 0);
+        root.addView(status);
+
+        apply = Ds.button(this, "تحقق واحفظ", Ds.BTN_FILLED);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, Theme.dp(this, 52));
+        ap.setMargins(0, Theme.dp(this, Theme.SP4), 0, 0);
+        apply.setLayoutParams(ap);
+        apply.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 check();
             }
         });
+        root.addView(apply);
 
-        this.revert = Ui.btn(this, "رجوع للإعدادات القديمة", Ui.RED, Ui.TXT);
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
-        lp2.setMargins(0, Ui.dp(this, 10), 0, 0);
-        root.addView(this.revert, lp2);
-        this.revert.setOnClickListener(new View.OnClickListener() {
+        revert = Ds.button(this, "رجوع للإعدادات القديمة", Ds.BTN_OUTLINED);
+        revert.setTextColor(Theme.DANGER);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        rp.setMargins(0, Theme.dp(this, Theme.SP2), 0, 0);
+        revert.setLayoutParams(rp);
+        revert.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 back();
             }
         });
-
-        this.status = Ui.tv(this, "", 15, Ui.TXT, false);
-        this.status.setPadding(0, Ui.dp(this, 16), 0, 0);
-        root.addView(this.status);
+        root.addView(revert);
     }
 
     @Override
@@ -117,31 +117,43 @@ public class BackendActivity extends Activity {
     }
 
     private void render() {
-        String line = Cfg.custom(this)
-                ? "القاعدة الحالية: " + Cfg.db(this)
-                : "القاعدة الحالية: الافتراضية";
+        currentCard.removeAllViews();
+        boolean custom = Cfg.custom(this);
+        LinearLayout head = Ds.row(this);
+        head.addView(Ds.subtitle(this, custom ? "قاعدة مخصصة" : "الإعدادات الافتراضية"),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ds.chip(this, custom ? "مربوط" : "افتراضي", custom ? "ok" : "muted"));
+        currentCard.addView(head);
+        TextView db = Ds.text(this, custom ? Cfg.db(this) : "قاعدة افتراضية", Theme.META, Theme.INK3, false);
+        db.setTextDirection(View.TEXT_DIRECTION_LTR);
+        db.setGravity(Gravity.LEFT);
+        db.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+        currentCard.addView(db);
         String cmd = Cfg.cmd(this);
         if (!cmd.isEmpty()) {
-            line = line + "\nرابط الأوامر: " + cmd;
+            TextView c = Ds.text(this, cmd, Theme.MICRO, Theme.INK3, false);
+            c.setTextDirection(View.TEXT_DIRECTION_LTR);
+            c.setGravity(Gravity.LEFT);
+            c.setPadding(0, Theme.dp(this, Theme.SP1), 0, 0);
+            currentCard.addView(c);
         }
-        this.current.setText(line);
-        this.revert.setEnabled(Cfg.prev(this) != null);
+        revert.setEnabled(Cfg.prev(this) != null);
+        revert.setAlpha(Cfg.prev(this) != null ? 1f : 0.45f);
     }
 
     private void say(String text, int color) {
-        this.status.setTextColor(color);
-        this.status.setText(text);
+        status.setText(text);
+        status.setTextColor(color);
     }
 
-    /** البلوك: أسطر key=value، وأول سطر MUDIRCFG اختياري. */
     private JSONObject parse(String text) throws Exception {
         if (text == null || text.trim().isEmpty()) {
             throw new Exception("الصق البلوك الأول");
         }
         JSONObject o = new JSONObject();
         String[] lines = text.replace("\r", "").split("\n");
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i].trim().replace("\u200f", "").replace("\u200e", "");
+        for (String raw : lines) {
+            String line = raw.trim().replace("\u200f", "").replace("\u200e", "");
             int at = line.indexOf('=');
             if (at <= 0) {
                 continue;
@@ -163,16 +175,17 @@ public class BackendActivity extends Activity {
     }
 
     private void check() {
-        final String text = this.input.getText().toString();
+        final String text = input.getText().toString();
         final JSONObject cfg;
         try {
             cfg = parse(text);
         } catch (Exception e) {
-            say(e.getMessage(), Ui.RED);
+            say(e.getMessage(), Theme.DANGER);
             return;
         }
-        say("بجرب الاتصال بالقاعدة الجديدة...", Ui.MUTED);
-        this.apply.setEnabled(false);
+        say("بجرب الاتصال بالقاعدة الجديدة…", Theme.INK3);
+        apply.setEnabled(false);
+        apply.setAlpha(0.45f);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -208,11 +221,12 @@ public class BackendActivity extends Activity {
                     @Override
                     public void run() {
                         apply.setEnabled(true);
+                        apply.setAlpha(1f);
                         render();
                         if (fe != null) {
-                            say(fe, Ui.RED);
+                            say(fe, Theme.DANGER);
                         } else {
-                            say("تم. الباكند اتحقق واتحفظ." + fn, Ui.S1);
+                            say("تم. الباكند اتحقق واتحفظ." + fn, Theme.OK);
                         }
                     }
                 });
@@ -223,22 +237,22 @@ public class BackendActivity extends Activity {
     private void back() {
         JSONObject prev = Cfg.prev(this);
         if (prev == null) {
-            say("مفيش إعدادات قديمة محفوظة", Ui.RED);
+            say("مفيش إعدادات قديمة محفوظة", Theme.DANGER);
             return;
         }
         Cfg.restore(this, prev);
         Cfg.savePrev(this, null);
         render();
-        say("رجعت للإعدادات القديمة زي ما كانت.", Ui.S1);
+        say("رجعت للإعدادات القديمة زي ما كانت.", Theme.OK);
     }
 
     private void copy(String label, String text) {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText("mudir", text));
-            say("اتنسخ " + label + " (" + text.length() + " حرف)", Ui.S1);
+            say("اتنسخ " + label + " (" + text.length() + " حرف)", Theme.OK);
         } catch (Exception e) {
-            say("النسخ فشل: " + e.getMessage(), Ui.RED);
+            say("النسخ فشل: " + e.getMessage(), Theme.DANGER);
         }
     }
 }

@@ -3,83 +3,95 @@ package com.abdullah.mudirinst;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.Locale;
-import org.json.JSONObject;
 
-/** أجهزة المستخدم: كل جهاز مربوط بحسابه، وفك الربط من هنا. */
+/** أجهزة الحساب: قائمة واضحة، والجهاز اللي في إيدك متعلّم، وفك الربط في الآخر. */
 public class DevicesActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
-    private LinearLayout list;
-    private TextView status;
-    private Button unpair;
-    private Button refresh;
+    private LinearLayout listBox;
+    private TextView statusChipHolder;
+    private TextView statusLine;
+    private TextView unpair;
+    private TextView refresh;
     private volatile boolean finished;
 
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         Api.init(this);
-        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(Theme.BG);
+        getWindow().setNavigationBarColor(Theme.BG);
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.BLACK);
-        scroll.setLayoutDirection(1);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(1);
-        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 32), Ui.dp(this, 16), Ui.dp(this, 32));
+        scroll.setBackgroundColor(Theme.BG);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root = Ds.column(this);
+        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6),
+                Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6));
         scroll.addView(root);
         setContentView(scroll);
 
-        root.addView(Ui.tv(this, "أجهزتك", 24, Ui.TXT, true));
-        TextView sub = Ui.tv(this, "كل جهاز مربوط بحساب صاحبه، ومحدش يقدر يتحكم في جهاز حد", 14, Ui.MUTED, false);
-        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 20));
+        root.addView(Ds.headline(this, "أجهزتك"));
+        TextView sub = Ds.body(this, "كل جهاز مربوط بحساب صاحبه، ومحدش يقدر يتحكم في جهاز حد.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
         root.addView(sub);
 
-        LinearLayout card = Ui.card(this);
-        this.status = Ui.tv(this, "جاري القراءة...", 16, Ui.TXT, true);
-        card.addView(this.status);
-        TextView note = Ui.tv(this, "الجهاز ده: " + android.os.Build.MODEL, 14, Ui.MUTED, false);
-        note.setPadding(0, Ui.dp(this, 4), 0, 0);
-        card.addView(note);
-        root.addView(card);
+        LinearLayout head = Ds.card(this);
+        statusLine = Ds.subtitle(this, "…");
+        head.addView(statusLine);
+        statusChipHolder = Ds.chip(this, "…", "muted");
+        LinearLayout chipRow = Ds.row(this);
+        chipRow.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+        chipRow.addView(statusChipHolder);
+        head.addView(chipRow);
+        TextView model = Ds.meta(this, "الجهاز ده: " + Build.MANUFACTURER + " " + Build.MODEL);
+        model.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+        head.addView(model);
+        root.addView(head);
 
-        root.addView(Ui.tv(this, "الأجهزة المربوطة", 20, Ui.TXT, true));
-        this.list = new LinearLayout(this);
-        this.list.setOrientation(1);
-        root.addView(this.list);
+        root.addView(Ds.section(this, "الأجهزة المربوطة", ""));
+        listBox = Ds.cardWithRows(this);
+        root.addView(listBox);
 
-        this.refresh = Ui.btn(this, "تحديث", Ui.S1, Ui.TXT);
-        LinearLayout.LayoutParams lpr = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
-        lpr.setMargins(0, Ui.dp(this, 16), 0, 0);
-        root.addView(this.refresh, lpr);
-        this.refresh.setOnClickListener(new View.OnClickListener() {
+        refresh = Ds.button(this, "تحديث", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        rp.setMargins(0, Theme.dp(this, Theme.SP4), 0, 0);
+        refresh.setLayoutParams(rp);
+        refresh.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 load();
             }
         });
-        this.unpair = Ui.btn(this, "فك ربط الجهاز ده", Ui.RED, Ui.TXT);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
-        lp.setMargins(0, Ui.dp(this, 10), 0, 0);
-        root.addView(this.unpair, lp);
-        this.unpair.setOnClickListener(new View.OnClickListener() {
+        root.addView(refresh);
+
+        unpair = Ds.button(this, "فك ربط الجهاز ده", Ds.BTN_OUTLINED);
+        unpair.setTextColor(Theme.DANGER);
+        LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        up.setMargins(0, Theme.dp(this, Theme.SP2), 0, 0);
+        unpair.setLayoutParams(up);
+        unpair.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 confirmUnpair();
             }
         });
+        root.addView(unpair);
     }
 
     @Override
@@ -88,28 +100,31 @@ public class DevicesActivity extends Activity {
         load();
     }
 
+    private void setStatus(String text, String chip, String tone) {
+        statusLine.setText(text);
+        statusChipHolder.setText(chip);
+        statusChipHolder.setBackground(Ds.shape(Ds.blend(Theme.toneColor(tone), Theme.S1, 0.14f), Theme.R_CHIP, this));
+        statusChipHolder.setTextColor(Theme.toneColor(tone));
+    }
+
     private void load() {
         final boolean linked = Pair.linked(this);
         if (!linked) {
-            this.status.setText("الجهاز مش مربوط بأي حساب");
-            this.status.setTextColor(Ui.YELLOW);
-            this.list.removeAllViews();
-            TextView t = Ui.tv(this, "من شاشة «ربط الجهاز» اعمل كود وابعته لإنست، أو الصق سطر MRKEY.", 15, Ui.TXT, false);
-            t.setPadding(0, Ui.dp(this, 8), 0, 0);
-            this.list.addView(t);
-            this.unpair.setVisibility(View.GONE);
+            setStatus("الجهاز مش مربوط بأي حساب", "غير مربوط", "warn");
+            listBox.removeAllViews();
+            listBox.addView(Ds.empty(this, "link", "مفيش ربط",
+                    "من شاشة «ربط الجهاز» اعمل كود وابعته لإنست، أو الصق سطر MRKEY.", null, null));
+            unpair.setVisibility(View.GONE);
             return;
         }
-        this.unpair.setVisibility(View.VISIBLE);
-        this.status.setText("بقرأ الأجهزة...");
-        this.status.setTextColor(Ui.MUTED);
+        unpair.setVisibility(View.VISIBLE);
+        setStatus("بقرأ الأجهزة…", "جاري", "muted");
         final Runnable giveUp = new Runnable() {
             @Override
             public void run() {
                 if (!finished) {
                     finished = true;
-                    status.setText("تعذر قراءة الأجهزة. اتأكد من النت واضغط «تحديث».");
-                    status.setTextColor(Ui.RED);
+                    setStatus("تعذر قراءة الأجهزة. اتأكد من النت واضغط تحديث.", "خطأ", "danger");
                 }
             }
         };
@@ -118,51 +133,23 @@ public class DevicesActivity extends Activity {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                String head;
-                StringBuilder sb = new StringBuilder();
+                final boolean keyMode = Pair.keyMode(DevicesActivity.this);
+                final String fp = Pair.keyFp(DevicesActivity.this);
+                String error = null;
+                JSONObject all = null;
+                String uid = "";
                 try {
-                    head = Pair.keyMode(DevicesActivity.this)
-                            ? "مربوط بمفتاح إنست (بصمة " + Pair.keyFp(DevicesActivity.this) + ")"
-                            : "مربوط بالكود (بصمة الجهاز " + Pair.keyFp(DevicesActivity.this) + ")";
-                    try {
-                        String raw = Net.get(DevicesActivity.this, "/owners/" + Pair.keyFp(DevicesActivity.this) + "/devices").trim();
-                        if (raw.isEmpty() || "null".equals(raw)) {
-                            sb.append("مفيش أجهزة مسجلة على القاعدة.");
-                        } else {
-                            JSONObject all = new JSONObject(raw);
-                            Iterator<String> keys = all.keys();
-                            SimpleDateFormat f = new SimpleDateFormat("d/M HH:mm", Locale.US);
-                            int n = 0;
-                            while (keys.hasNext()) {
-                                String id = keys.next();
-                                JSONObject d = all.optJSONObject(id);
-                                if (d == null) {
-                                    continue;
-                                }
-                                n++;
-                                sb.append("• ").append(d.optString("name", d.optString("model", "جهاز")))
-                                  .append("\n   آخر ظهور: ").append(f.format(new Date(d.optLong("lastSeen", 0L))));
-                                try {
-                                    if (id.equals(Auth.uid(DevicesActivity.this))) {
-                                        sb.append("  (الجهاز ده)");
-                                    }
-                                } catch (Throwable ignored) {
-                                }
-                                sb.append("\n");
-                            }
-                            if (n == 0) {
-                                sb.append("مفيش أجهزة مسجلة.");
-                            }
-                        }
-                    } catch (Throwable e) {
-                        sb.append("تعذر قراءة القايمة: ").append(String.valueOf(e.getMessage()));
+                    uid = Auth.uid(DevicesActivity.this);
+                    String raw = Net.get(DevicesActivity.this, "/owners/" + fp + "/devices").trim();
+                    if (!raw.isEmpty() && !"null".equals(raw)) {
+                        all = new JSONObject(raw);
                     }
                 } catch (Throwable e) {
-                    head = "مربوط";
-                    sb.append("تعذر قراءة البيانات: ").append(String.valueOf(e.getMessage()));
+                    error = String.valueOf(e.getMessage() == null ? e : e.getMessage());
                 }
-                final String title = head;
-                final String bodyText = sb.toString();
+                final JSONObject devices = all;
+                final String uidFinal = uid;
+                final String err = error;
                 h.post(new Runnable() {
                     @Override
                     public void run() {
@@ -171,12 +158,44 @@ public class DevicesActivity extends Activity {
                         }
                         finished = true;
                         h.removeCallbacks(giveUp);
-                        status.setText(title);
-                        status.setTextColor(Ui.GREEN);
-                        list.removeAllViews();
-                        TextView t = Ui.tv(DevicesActivity.this, bodyText, 15, Ui.TXT, false);
-                        t.setPadding(0, Ui.dp(DevicesActivity.this, 8), 0, 0);
-                        list.addView(t);
+                        setStatus(keyMode ? "مربوط بمفتاح إنست" : "مربوط بالكود",
+                                keyMode ? "مفتاح" : "كود", "ok");
+                        listBox.removeAllViews();
+                        if (err != null) {
+                            listBox.addView(Ds.empty(DevicesActivity.this, "alert", "تعذر قراءة القايمة", err, null, null));
+                            return;
+                        }
+                        if (devices == null) {
+                            listBox.addView(Ds.empty(DevicesActivity.this, "device", "مفيش أجهزة مسجلة",
+                                    "أول جهاز يتربط هيبان هنا.", null, null));
+                            return;
+                        }
+                        SimpleDateFormat f = new SimpleDateFormat("d/M HH:mm", Locale.US);
+                        Iterator<String> keys = devices.keys();
+                        int n = 0;
+                        boolean first = true;
+                        while (keys.hasNext()) {
+                            String id = keys.next();
+                            JSONObject d = devices.optJSONObject(id);
+                            if (d == null) {
+                                continue;
+                            }
+                            n++;
+                            String name = d.optString("name", d.optString("model", "جهاز"));
+                            long seen = d.optLong("lastSeen", 0L);
+                            String when = seen == 0 ? "آخر ظهور: غير معروف" : "آخر ظهور: " + f.format(new Date(seen));
+                            boolean self = id.equals(uidFinal);
+                            TextView chip = Ds.chip(DevicesActivity.this, self ? "الجهاز ده" : "جهاز", self ? "accent" : "muted");
+                            if (!first) {
+                                listBox.addView(Ds.divider(DevicesActivity.this));
+                            }
+                            listBox.addView(Ds.listRow(DevicesActivity.this, "device", name, when, chip, null));
+                            first = false;
+                        }
+                        if (n == 0) {
+                            listBox.addView(Ds.empty(DevicesActivity.this, "device", "مفيش أجهزة مسجلة",
+                                    "أول جهاز يتربط هيبان هنا.", null, null));
+                        }
                     }
                 });
             }
@@ -185,17 +204,17 @@ public class DevicesActivity extends Activity {
 
     private void confirmUnpair() {
         try {
-        new AlertDialog.Builder(this)
-                .setTitle("فك الربط")
-                .setMessage("هيتشال الربط من السيرفر، والجهاز مش هيستقبل أوامر من أي حساب لحد ما تربطه تاني. متأكد؟")
-                .setPositiveButton("فك الربط", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
-                        doUnpair();
-                    }
-                })
-                .setNegativeButton("إلغاء", null)
-                .show();
+            new AlertDialog.Builder(this)
+                    .setTitle("فك الربط")
+                    .setMessage("هيتشال الربط من السيرفر، والجهاز مش هيستقبل أوامر من أي حساب لحد ما تربطه تاني. متأكد؟")
+                    .setPositiveButton("فك الربط", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int i) {
+                            doUnpair();
+                        }
+                    })
+                    .setNegativeButton("إلغاء", null)
+                    .show();
         } catch (Throwable e) {
             SessLog.add(this, "نافذة فك الربط فشلت: " + e);
             Safe.toast(this, "تعذر فتح نافذة فك الربط");
@@ -216,7 +235,8 @@ public class DevicesActivity extends Activity {
                 h.post(new Runnable() {
                     @Override
                     public void run() {
-                        Toast.makeText(DevicesActivity.this, message == null ? "تم فك الربط" : "تعذر: " + message, Toast.LENGTH_LONG).show();
+                        Toast.makeText(DevicesActivity.this,
+                                message == null ? "تم فك الربط" : "تعذر: " + message, Toast.LENGTH_LONG).show();
                         load();
                     }
                 });

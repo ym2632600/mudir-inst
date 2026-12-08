@@ -280,16 +280,68 @@ public final class UiPlan {
     
         r12 = "الخطوة " + r4 + ": " + r9;
      */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-        To view partially-correct add '--show-bad-code' argument
-    */
-    public static org.json.JSONObject run(android.content.Context r12, org.json.JSONObject r13) throws java.lang.Exception {
-        /*
-            Method dump skipped, instructions count: 246
-            To view this dump add '--comments-level debug' option
-        */
-        throw new UnsupportedOperationException("Method not decompiled: com.abdullah.mudirinst.UiPlan.run(android.content.Context, org.json.JSONObject):org.json.JSONObject");
+    public static JSONObject run(Context context, JSONObject params) throws Exception {
+        validate(context, params);
+        String pkg = params.optString("package", "");
+        JSONArray steps = params.getJSONArray("steps");
+        cur = pkg;
+        JSONObject out = new JSONObject();
+        JSONArray done = new JSONArray();
+        String open = openIfNeeded(context, pkg);
+        if (open != null) {
+            out.put("ok", false);
+            out.put("failedStep", 0);
+            out.put("error", open);
+            out.put("done", done);
+            return out;
+        }
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject s = steps.getJSONObject(i);
+            String error = step(context, pkg, s);
+            if (error != null) {
+                SessLog.add(context, "خطة فشلت عند الخطوة " + (i + 1));
+                out.put("ok", false);
+                out.put("failedStep", i + 1);
+                out.put("error", "الخطوة " + (i + 1) + ": " + error);
+                out.put("done", done);
+                return out;
+            }
+            done.put(stepAr(context, s));
+        }
+        out.put("ok", true);
+        out.put("steps", steps.length());
+        out.put("done", done);
+        return out;
+    }
+
+    /**
+     * الخطة محتاجة تطبيق معيّن في المقدمة. لو مش هو اللي قدام المستخدم، بنفتحه
+     * ونستنى لحد ما يبان. مش بنلمس جلسة التحكم: الجلسة بتتفتح بأمر ui_control بس.
+     */
+    private static String openIfNeeded(Context context, String pkg) throws Exception {
+        if (pkg.isEmpty()) {
+            return "params.package required";
+        }
+        for (int i = 0; i < 10; i++) {
+            if (pkg.equals(UiService.foregroundPkg())) {
+                return null;
+            }
+            Thread.sleep(300L);
+        }
+        Intent launch = context.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) {
+            return "التطبيق مش متثبت: " + labelOf(context, pkg);
+        }
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(launch);
+        for (int i = 0; i < 16; i++) {
+            Thread.sleep(500L);
+            if (pkg.equals(UiService.foregroundPkg())) {
+                Thread.sleep(800L);
+                return null;
+            }
+        }
+        return "تعذر فتح " + labelOf(context, pkg);
     }
 
     static String step(Context context, String str, JSONObject jSONObject) {

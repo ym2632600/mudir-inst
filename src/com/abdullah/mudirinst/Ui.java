@@ -9,15 +9,15 @@ import android.widget.TextView;
 
 /** نفس شكل شاشات التطبيق: خلفية غامقة، كروت، خط Tajawal. */
 final class Ui {
-    static final int BG = -16777216;
-    static final int S1 = -15198184;
-    static final int S2 = -14211289;
-    static final int TXT = -1;
-    static final int MUTED = -6579301;
-    static final int ACCENT = -12877066;
-    static final int GREEN = -14498466;
-    static final int RED = -1096636;
-    static final int YELLOW = -1395960;
+    static final int BG = Theme.BG;
+    static final int S1 = Theme.S1;
+    static final int S2 = Theme.S2;
+    static final int TXT = Theme.INK;
+    static final int MUTED = Theme.INK3;
+    static final int ACCENT = Theme.ACCENT;
+    static final int GREEN = Theme.OK;
+    static final int RED = Theme.DANGER;
+    static final int YELLOW = Theme.WARN;
 
     private Ui() {
     }
@@ -70,10 +70,36 @@ final class Ui {
         return l;
     }
 
+    /** يختار لون نص أعلى تباين على الخلفية، فمفيش زر بنص مش مقروء. */
+    static int onColor(int bg, int preferred) {
+        double black = contrast(bg, 0xFF000000);
+        double white = contrast(bg, 0xFFFFFFFF);
+        int best = white >= black ? 0xFFFFFFFF : 0xFF000000;
+        return contrast(bg, preferred) >= 4.5 ? preferred : best;
+    }
+
+    private static double contrast(int a, int b) {
+        double l1 = lum(a);
+        double l2 = lum(b);
+        double hi = Math.max(l1, l2);
+        double lo = Math.min(l1, l2);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    private static double lum(int color) {
+        double[] v = new double[3];
+        int[] ch = {(color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF};
+        for (int i = 0; i < 3; i++) {
+            double x = ch[i] / 255.0;
+            v[i] = x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+
     static Button btn(Context c, String text, int bg, int fg) {
         Button b = new Button(c);
         b.setText(text);
-        b.setTextColor(fg);
+        b.setTextColor(onColor(bg, fg));
         b.setTextSize(16.0f);
         b.setTypeface(bold(c));
         b.setAllCaps(false);

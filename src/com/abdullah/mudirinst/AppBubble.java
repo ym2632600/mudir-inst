@@ -144,7 +144,7 @@ public final class AppBubble {
                 UiSess.end("أوقفها بنفسه");
             }
         });
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(60), dp(32));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(84), dp(48));
         layoutParams.setMarginStart(dp(10));
         this.root.addView(button, layoutParams);
         WindowManager.LayoutParams layoutParams2 = new WindowManager.LayoutParams(-2, -2, Build.VERSION.SDK_INT >= 26 ? 2038 : 2002, 168, -3);

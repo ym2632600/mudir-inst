@@ -8,23 +8,27 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.webkit.CookieManager;
-import android.widget.Button;
-import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,251 +39,64 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import org.json.JSONObject;
 
-/* loaded from: classes.dex */
+/**
+ * الشاشة الرئيسية: خمس تبويبات (الرئيسية · الصلاحيات · الوصول · السجل · الإعدادات)
+ * بدل سكرول واحد طويل. المنطق زي ما هو، والعرض مبني على {@link Ds}.
+ */
 public class MainActivity extends Activity {
-    static final int ACCENT = -12877066;
-    static final int BG = -16777216;
-    static final int GREEN = -14498466;
-    static final int MUTED = -6579301;
-    static final int RED = -1096636;
-    static final int S1 = -15198184;
-    static final int S2 = -14211289;
-    static final int TXT = -1;
-    static final int YELLOW = -1395960;
-    LinearLayout allowBox;
-    Typeface bold;
-    LinearLayout historyBox;
-    LinearLayout loginsBox;
-    LinearLayout pendingBox;
-    Typeface regular;
-    LinearLayout root;
-    LinearLayout sessLogBox;
-    TextView status;
-    TextView devStatus;
-    Button devBtn;
-    Switch sw;
-    Handler h = new Handler(Looper.getMainLooper());
-    boolean visible = false;
-    String lastSig = "";
+    private static final int TAB_HOME = 0;
+    private static final int TAB_PERMS = 1;
+    private static final int TAB_ACCESS = 2;
+    private static final int TAB_LOG = 3;
+    private static final int TAB_SETTINGS = 4;
 
-    int dp(int i) {
-        return Math.round(i * getResources().getDisplayMetrics().density);
-    }
+    private FrameLayout content;
+    private LinearLayout navBar;
+    private final List<View> navItems = new ArrayList<>();
+    private int tab = TAB_HOME;
 
-    TextView tv(String str, int i, int i2, boolean z) {
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextSize(i);
-        textView.setTextColor(i2);
-        textView.setTypeface(z ? this.bold : this.regular);
-        textView.setTextDirection(4);
-        return textView;
-    }
+    // عناصر بتتحدث مع كل دورة تحديث
+    private TextView statusText;
+    private TextView statusSub;
+    private TextView deviceLine;
+    private TextView syncLine;
+    private Ds.Toggle listenToggle;
+    private LinearLayout pendingBox;
+    private LinearLayout historyBox;
+    private final List<Ds.Ring> rings = new ArrayList<>();
+    private final List<Long> ringDeadlines = new ArrayList<>();
+    private final List<TextView> ringLabels = new ArrayList<>();
 
-    GradientDrawable box(int i, int i2) {
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(i);
-        gradientDrawable.setCornerRadius(dp(i2));
-        return gradientDrawable;
-    }
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private boolean visible = false;
+    private String lastSig = "";
+    private long lastSync;
 
-    LinearLayout card() {
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        linearLayout.setBackground(box(S1, 16));
-        linearLayout.setPadding(dp(16), dp(16), dp(16), dp(16));
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(TXT, -2);
-        layoutParams.setMargins(0, 0, 0, dp(12));
-        linearLayout.setLayoutParams(layoutParams);
-        return linearLayout;
-    }
-
-    Button btn(String str, int i, int i2) {
-        Button button = new Button(this);
-        button.setText(str);
-        button.setTextColor(i2);
-        button.setTextSize(16.0f);
-        button.setTypeface(this.bold);
-        button.setAllCaps(false);
-        button.setBackground(box(i, 12));
-        button.setPadding(dp(12), dp(8), dp(12), dp(8));
-        button.setStateListAnimator(null);
-        return button;
-    }
-
-    @Override // android.app.Activity
+    @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         Api.init(this);
-        this.regular = Typeface.createFromAsset(getAssets(), "Tajawal-Medium.ttf");
-        this.bold = Typeface.createFromAsset(getAssets(), "Tajawal-Bold.ttf");
-        WatcherService.channels(this);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.setBackgroundColor(BG);
-        scrollView.setLayoutDirection(1);
-        LinearLayout linearLayout = new LinearLayout(this);
-        this.root = linearLayout;
-        linearLayout.setOrientation(1);
-        this.root.setPadding(dp(16), dp(32), dp(16), dp(32));
-        scrollView.addView(this.root);
-        setContentView(scrollView);
-        this.root.addView(tv("مدير inst", 24, TXT, true));
-        TextView tv = tv("إنست يرسل مهمة من الويب، وأنت توافق قبل أي تنفيذ", 14, MUTED, false);
-        tv.setPadding(0, dp(4), 0, dp(24));
-        this.root.addView(tv);
-        this.root.addView(deviceCard());
-        LinearLayout card = card();
-        TextView tv2 = tv("...", 18, TXT, true);
-        this.status = tv2;
-        card.addView(tv2);
-        TextView tv3 = tv("المهام للقراءة فقط: لا حذف ولا تغيير إعدادات", 14, MUTED, false);
-        tv3.setPadding(0, dp(4), 0, dp(12));
-        card.addView(tv3);
-        Switch r1 = new Switch(this);
-        this.sw = r1;
-        r1.setText("تشغيل الاستماع (زر الإيقاف)");
-        this.sw.setTextColor(TXT);
-        this.sw.setTextSize(16.0f);
-        this.sw.setTypeface(this.bold);
-        this.sw.setChecked(Tasks.enabled(this) && Pair.linked(this));
-        this.sw.setEnabled(Pair.linked(this));
-        this.sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda9
-            @Override // android.widget.CompoundButton.OnCheckedChangeListener
-            public final void onCheckedChanged(CompoundButton compoundButton, boolean z) {
-                MainActivity.this.m38lambda$onCreate$0$comabdullahmudirinstMainActivity(compoundButton, z);
-            }
-        });
-        card.addView(this.sw);
-        this.root.addView(card);
-        Button btn = btn("إظهار المتصفح العائم", S1, TXT);
-        btn.setOnClickListener(new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda12
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m39lambda$onCreate$1$comabdullahmudirinstMainActivity(view);
-            }
-        });
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(TXT, dp(48));
-        layoutParams.setMargins(0, 0, 0, dp(12));
-        this.root.addView(btn, layoutParams);
-        this.root.addView(tv("بانتظار موافقتك", 20, TXT, true));
-        LinearLayout linearLayout2 = this.root;
-        ((LinearLayout.LayoutParams) linearLayout2.getChildAt(linearLayout2.getChildCount() - 1).getLayoutParams()).setMargins(0, dp(12), 0, dp(8));
-        LinearLayout linearLayout3 = new LinearLayout(this);
-        this.pendingBox = linearLayout3;
-        linearLayout3.setOrientation(1);
-        this.root.addView(this.pendingBox);
-        TextView tv4 = tv("آخر المهام", 20, TXT, true);
-        tv4.setPadding(0, dp(12), 0, dp(8));
-        this.root.addView(tv4);
-        LinearLayout linearLayout4 = new LinearLayout(this);
-        this.historyBox = linearLayout4;
-        linearLayout4.setOrientation(1);
-        this.root.addView(this.historyBox);
-        TextView tv5 = tv("الصلاحيات", 20, TXT, true);
-        tv5.setPadding(0, dp(12), 0, dp(8));
-        this.root.addView(tv5);
-        LinearLayout card2 = card();
-        card2.addView(permRow("الإشعارات (لازم لطلبات الموافقة)", "السماح", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda13
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m42lambda$onCreate$2$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("الموقع (لقراءة اسم شبكة الواي فاي)", "السماح", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda14
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m43lambda$onCreate$3$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("الموقع دائمًا (للقراءة من الإشعار)", "الإعدادات", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda15
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m44lambda$onCreate$4$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("تجاهل توفير البطارية (يبقى متصل)", "السماح", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda16
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m45lambda$onCreate$5$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("العرض فوق التطبيقات (للمتصفح العائم)", "السماح", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda17
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m46lambda$onCreate$6$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("خطوة 1 للتحكم داخل التطبيقات: السماح بالإعدادات المقيدة (من ⋮ أعلى الشاشة)", "الإعدادات", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda18
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m47lambda$onCreate$7$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("خطوة 2: تفعيل خدمة إمكانية الوصول لمدير inst".concat(UiService.enabled() ? " (مفعّلة)" : ""), "الإعدادات", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda19
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m48lambda$onCreate$8$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("الوصول لكل الملفات (لفحص التخزين وإدارة الملفات)".concat((Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) ? " (مفعّل)" : ""), "الإعدادات", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda20
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m49lambda$onCreate$9$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("إحصائيات الاستخدام (لأحجام بيانات التطبيقات وكاشها)".concat(Files.usageGranted(this) ? " (مفعّل)" : ""), "الإعدادات", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda10
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m40lambda$onCreate$10$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        card2.addView(permRow("تعديل إعدادات النظام (للسطوع ومهلة الشاشة)".concat(Settings.System.canWrite(this) ? " (مفعّل)" : ""), "الإعدادات", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda11
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m41lambda$onCreate$11$comabdullahmudirinstMainActivity(view);
-            }
-        }));
-        this.root.addView(card2);
-        TextView tv6 = tv("الدخول المحفوظ (مشفّر على الهاتف فقط)", 20, TXT, true);
-        tv6.setPadding(0, dp(12), 0, dp(8));
-        this.root.addView(tv6);
-        LinearLayout card3 = card();
-        this.loginsBox = card3;
-        this.root.addView(card3);
-        renderLogins();
-        TextView tv7 = tv("التطبيقات المسموح فتحها", 20, TXT, true);
-        tv7.setPadding(0, dp(12), 0, dp(8));
-        this.root.addView(tv7);
-        LinearLayout card4 = card();
-        this.allowBox = card4;
-        this.root.addView(card4);
-        renderAllow();
-        TextView tv8 = tv("سجل الجلسات (يبقى على الهاتف فقط)", 20, TXT, true);
-        tv8.setPadding(0, dp(12), 0, dp(8));
-        this.root.addView(tv8);
-        LinearLayout card5 = card();
-        this.sessLogBox = card5;
-        this.root.addView(card5);
-        renderSessLog();
-        TextView tvB = tv("الباكند", 20, TXT, true);
-        tvB.setPadding(0, dp(12), 0, dp(8));
-        this.root.addView(tvB);
-        LinearLayout cardB = card();
-        cardB.addView(tv(Cfg.custom(this) ? "قاعدة مخصصة مربوطة" : "الإعدادات الافتراضية", 14, MUTED, false));
-        Button bcfg = btn("إعدادات الباكند", S1, TXT);
-        bcfg.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Safe.open(MainActivity.this, new Intent(MainActivity.this, BackendActivity.class));
-            }
-        });
-        cardB.addView(bcfg);
-        this.root.addView(cardB);
-        showCrash();
+        getWindow().setStatusBarColor(Theme.BG);
+        getWindow().setNavigationBarColor(Theme.BG);
+
+        LinearLayout root = Ds.column(this);
+        root.setBackgroundColor(Theme.BG);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        navBar = buildNav();
+        root.addView(navBar, new LinearLayout.LayoutParams(-1, -2));
+        setContentView(root);
+        applyInsets(root);
+
+        try {
+            WatcherService.channels(this);
+        } catch (Throwable ignored) {
+        }
+        selectTab(TAB_HOME);
         try {
             if (Tasks.enabled(this)) {
                 WatcherService.start(this);
@@ -289,12 +106,189 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$0$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m38lambda$onCreate$0$comabdullahmudirinstMainActivity(CompoundButton compoundButton, boolean z) {
+    private void applyInsets(final View root) {
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int top = insets.getSystemWindowInsetTop();
+                int bottom = insets.getSystemWindowInsetBottom();
+                navBar.setPadding(0, 0, 0, bottom);
+                content.setPadding(0, top, 0, 0);
+                return insets;
+            }
+        });
+    }
+
+    // ===== التبويبات =====
+
+    private static final String[] TAB_LABELS = {"الرئيسية", "الصلاحيات", "الوصول", "السجل", "الإعدادات"};
+    private static final String[] TAB_ICONS = {"shield", "checklist", "key", "clock", "sliders"};
+
+    private LinearLayout buildNav() {
+        LinearLayout bar = Ds.row(this);
+        bar.setBackgroundColor(Theme.BG);
+        bar.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
+                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
+        View top = new View(this);
+        top.setBackgroundColor(Theme.OUTLINE_SOFT);
+        for (int i = 0; i < TAB_LABELS.length; i++) {
+            final int index = i;
+            LinearLayout item = Ds.column(this);
+            item.setGravity(Gravity.CENTER);
+            item.setMinimumHeight(Theme.dp(this, 56));
+            item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(0x00000000, Theme.R_ROW, this)));
+            item.setClickable(true);
+            item.setContentDescription(TAB_LABELS[i]);
+            android.widget.ImageView icon = new android.widget.ImageView(this);
+            icon.setImageDrawable(Icons.of(this, TAB_ICONS[i], Theme.INK3, 22));
+            item.addView(icon, new LinearLayout.LayoutParams(Theme.dp(this, 22), Theme.dp(this, 22)));
+            TextView label = Ds.text(this, TAB_LABELS[i], Theme.MICRO, Theme.INK3, true);
+            label.setPadding(0, Theme.dp(this, 4), 0, 0);
+            item.addView(label);
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectTab(index);
+                }
+            });
+            bar.addView(item, new LinearLayout.LayoutParams(0, -2, 1f));
+            navItems.add(item);
+        }
+        return bar;
+    }
+
+    private void paintNav() {
+        for (int i = 0; i < navItems.size(); i++) {
+            LinearLayout item = (LinearLayout) navItems.get(i);
+            boolean active = i == tab;
+            android.widget.ImageView icon = (android.widget.ImageView) item.getChildAt(0);
+            TextView label = (TextView) item.getChildAt(1);
+            icon.setImageDrawable(Icons.of(this, TAB_ICONS[i], active ? Theme.ACCENT : Theme.INK3, 22));
+            label.setTextColor(active ? Theme.INK : Theme.INK3);
+        }
+    }
+
+    private void selectTab(int index) {
+        tab = index;
+        rings.clear();
+        ringDeadlines.clear();
+        ringLabels.clear();
+        pendingBox = null;
+        historyBox = null;
+        statusText = null;
+        statusSub = null;
+        deviceLine = null;
+        syncLine = null;
+        listenToggle = null;
+        paintNav();
+        content.removeAllViews();
+        View screen;
+        switch (index) {
+            case TAB_PERMS:
+                screen = permsScreen();
+                break;
+            case TAB_ACCESS:
+                screen = accessScreen();
+                break;
+            case TAB_LOG:
+                screen = logScreen();
+                break;
+            case TAB_SETTINGS:
+                screen = settingsScreen();
+                break;
+            default:
+                screen = homeScreen();
+                break;
+        }
+        content.addView(screen);
+        if (index == TAB_HOME) {
+            refresh();
+        }
+    }
+
+    private ScrollView scroller() {
+        ScrollView s = new ScrollView(this);
+        s.setBackgroundColor(Theme.BG);
+        s.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        s.setFillViewport(true);
+        return s;
+    }
+
+    private LinearLayout page() {
+        LinearLayout l = Ds.column(this);
+        l.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP4),
+                Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6));
+        return l;
+    }
+
+    // ===== الرئيسية =====
+
+    private View homeScreen() {
+        ScrollView s = scroller();
+        LinearLayout page = page();
+        s.addView(page);
+
+        TextView brand = Ds.text(this, "مدير إنست", Theme.MICRO, Theme.ACCENT, true);
+        brand.setLetterSpacing(0.14f);
+        page.addView(brand);
+
+        statusText = Ds.text(this, "…", Theme.HEADLINE, Theme.INK, true);
+        statusText.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, 2));
+        page.addView(statusText);
+        statusSub = Ds.text(this, "", Theme.BODY, Theme.INK3, false);
+        page.addView(statusSub);
+
+        LinearLayout hero = Ds.card(this);
+        Ds.setMargins(hero, 0, Theme.SP5, 0, 0, this);
+
+        listenToggle = new Ds.Toggle(this);
+        listenToggle.setChecked(Tasks.enabled(this) && Pair.linked(this), false);
+        LinearLayout listen = Ds.switchRow(this, listenToggle, "استقبال المهام",
+                "لما يكون مقفول، التطبيق مش بيقرأ أي أمر جديد", Tasks.enabled(this) && Pair.linked(this),
+                new Ds.OnToggle() {
+                    @Override
+                    public void onToggle(boolean on) {
+                        setListening(on);
+                    }
+                });
+        hero.addView(listen);
+        hero.addView(Ds.divider(this));
+
+        LinearLayout device = Ds.row(this);
+        device.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+        deviceLine = Ds.text(this, "", Theme.BODY, Theme.INK2, false);
+        device.addView(deviceLine, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView open = Ds.button(this, "فتح", Ds.BTN_TEXT);
+        open.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Safe.open(MainActivity.this, new Intent(MainActivity.this,
+                        Pair.linked(MainActivity.this) ? DevicesActivity.class : PairActivity.class));
+            }
+        });
+        device.addView(open);
+        hero.addView(device);
+        page.addView(hero);
+
+        syncLine = Ds.text(this, "", Theme.META, Theme.INK3, false);
+        syncLine.setPadding(Theme.dp(this, 2), Theme.dp(this, 2), 0, 0);
+        page.addView(syncLine);
+
+        page.addView(Ds.section(this, "بانتظار موافقتك", ""));
+        pendingBox = Ds.column(this);
+        page.addView(pendingBox);
+
+        page.addView(Ds.section(this, "آخر المهام", ""));
+        historyBox = Ds.column(this);
+        page.addView(historyBox);
+        return s;
+    }
+
+    private void setListening(boolean on) {
         try {
-            Tasks.setEnabled(this, z);
-            if (z) {
+            Tasks.setEnabled(this, on);
+            if (on) {
                 WatcherService.start(this);
             } else {
                 WatcherService.stop(this);
@@ -306,573 +300,790 @@ public class MainActivity extends Activity {
         refresh();
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$1$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m39lambda$onCreate$1$comabdullahmudirinstMainActivity(View view) {
-        try {
-            if (FloatBrowser.canShow(this)) {
-                FloatBrowser.ensure(getApplicationContext());
-            } else {
-                FloatBrowser.requestPermission(this);
-            }
-        } catch (Throwable e) {
-            SessLog.add(this, "المتصفح العائم فشل: " + e);
-            Safe.toast(this, "تعذر فتح المتصفح العائم: " + e.getMessage());
+    // ===== الصلاحيات =====
+
+    private static final class Perm {
+        String group;
+        String title;
+        String why;
+        boolean granted;
+        String action;
+        Runnable run;
+
+        Perm(String group, String title, String why, boolean granted, String action, Runnable run) {
+            this.group = group;
+            this.title = title;
+            this.why = why;
+            this.granted = granted;
+            this.action = action;
+            this.run = run;
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$2$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m42lambda$onCreate$2$comabdullahmudirinstMainActivity(View view) {
-        try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-                return;
-            }
-            Intent i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
-            i.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
-            if (!Safe.open(this, i)) {
-                Safe.settings(this, "android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات الإشعارات");
-            }
-        } catch (Throwable e) {
-            Safe.toast(this, "تعذر فتح إعدادات الإشعارات");
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$3$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m43lambda$onCreate$3$comabdullahmudirinstMainActivity(View view) {
-        try {
-            requestPermissions(new String[]{"android.permission.ACCESS_FINE_LOCATION"}, 2);
-        } catch (Throwable e) {
-            Safe.toast(this, "تعذر طلب صلاحية الموقع");
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$4$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m44lambda$onCreate$4$comabdullahmudirinstMainActivity(View view) {
-        Safe.settings(this, "android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات التطبيق");
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$5$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m45lambda$onCreate$5$comabdullahmudirinstMainActivity(View view) {
-        if (!Safe.settings(this, "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", Uri.parse("package:" + getPackageName()), null)) {
-            Safe.settings(this, "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS", null, "تعذر فتح إعدادات البطارية");
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$6$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m46lambda$onCreate$6$comabdullahmudirinstMainActivity(View view) {
-        try {
-            if (FloatBrowser.canShow(this)) {
-                Toast.makeText(this, "مفعّل بالفعل", 0).show();
-            } else {
-                FloatBrowser.requestPermission(this);
-            }
-        } catch (Throwable e) {
-            SessLog.add(this, "صلاحية العرض فوق التطبيقات فشلت: " + e);
-            Safe.toast(this, "تعذر فتح إعدادات العرض فوق التطبيقات");
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$7$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m47lambda$onCreate$7$comabdullahmudirinstMainActivity(View view) {
-        Safe.settings(this, "android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات التطبيق");
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$8$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m48lambda$onCreate$8$comabdullahmudirinstMainActivity(View view) {
-        Safe.settings(this, "android.settings.ACCESSIBILITY_SETTINGS", null, "تعذر فتح إعدادات إمكانية الوصول");
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$9$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m49lambda$onCreate$9$comabdullahmudirinstMainActivity(View view) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            Safe.settings(this, "android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION", null, "تعذر فتح إعدادات الملفات");
+    private List<Perm> permissions() {
+        List<Perm> list = new ArrayList<>();
+        boolean notif;
+        if (Build.VERSION.SDK_INT >= 33) {
+            notif = checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
         } else {
-            Safe.toast(this, "الوصول لكل الملفات مش موجود في أندرويد ١٠. التطبيق بيشتغل بالمساحة اللي النظام بيسمح بها.");
+            NotificationManager nm = (NotificationManager) getSystemService("notification");
+            notif = nm != null && nm.areNotificationsEnabled();
+        }
+        list.add(new Perm("أساسي", "الإشعارات", "عشان توصل طلبات الموافقة وتقدر ترد من غير ما تفتح التطبيق", notif, "السماح",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        askNotifications();
+                    }
+                }));
+        boolean battery;
+        try {
+            PowerManager pm = (PowerManager) getSystemService("power");
+            battery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Throwable e) {
+            battery = false;
+        }
+        list.add(new Perm("أساسي", "تجاهل توفير البطارية", "عشان يفضل متصل ومش يتقفل في الخلفية", battery, "السماح",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!Safe.settings(MainActivity.this, "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+                                Uri.parse("package:" + getPackageName()), null)) {
+                            Safe.settings(MainActivity.this, "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS",
+                                    null, "تعذر فتح إعدادات البطارية");
+                        }
+                    }
+                }));
+        list.add(new Perm("أساسي", "العرض فوق التطبيقات", "للمتصفح العائم اللي بيشتغل فوق أي تطبيق", FloatBrowser.canShow(this), "السماح",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!FloatBrowser.canShow(MainActivity.this)) {
+                            FloatBrowser.requestPermission(MainActivity.this);
+                        }
+                    }
+                }));
+        list.add(new Perm("تحكم", "السماح بالإعدادات المقيدة", "خطوة أولى قبل تفعيل خدمة الوصول، من قائمة ⋮ فوق الشاشة", false, "الإعدادات",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Safe.settings(MainActivity.this, "android.settings.APPLICATION_DETAILS_SETTINGS",
+                                Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات التطبيق");
+                    }
+                }));
+        list.add(new Perm("تحكم", "خدمة إمكانية الوصول", "بها التطبيق يقرأ الشاشة ويضغط ويكتب، وجوه جلسة موافق عليها بس", UiService.enabled(), "الإعدادات",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Safe.settings(MainActivity.this, "android.settings.ACCESSIBILITY_SETTINGS", null,
+                                "تعذر فتح إعدادات إمكانية الوصول");
+                    }
+                }));
+        boolean files = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager();
+        list.add(new Perm("تحكم", "الوصول لكل الملفات", "لفحص التخزين وإدارة الملفات", files, "الإعدادات",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            Safe.settings(MainActivity.this, "android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION",
+                                    null, "تعذر فتح إعدادات الملفات");
+                        } else {
+                            Safe.toast(MainActivity.this, "الوصول لكل الملفات مش موجود في أندرويد ١٠. التطبيق بيشتغل بالمساحة اللي النظام بيسمح بها.");
+                        }
+                    }
+                }));
+        list.add(new Perm("اختياري", "إحصائيات الاستخدام", "لأحجام بيانات التطبيقات وكاشها", Files.usageGranted(this), "الإعدادات",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Safe.settings(MainActivity.this, "android.settings.USAGE_ACCESS_SETTINGS", null,
+                                "تعذر فتح إعدادات إحصائيات الاستخدام");
+                    }
+                }));
+        list.add(new Perm("اختياري", "تعديل إعدادات النظام", "للسطوع ومهلة الشاشة", Settings.System.canWrite(this), "الإعدادات",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Safe.settings(MainActivity.this, "android.settings.action.MANAGE_WRITE_SETTINGS",
+                                Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات تعديل النظام");
+                    }
+                }));
+        boolean loc = checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+        list.add(new Perm("اختياري", "الموقع", "لقراءة اسم شبكة الواي فاي", loc, "السماح",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        requestPermissions(new String[]{"android.permission.ACCESS_FINE_LOCATION"}, 2);
+                    }
+                }));
+        return list;
+    }
+
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+            return;
+        }
+        Intent i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+        i.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+        if (!Safe.open(this, i)) {
+            Safe.settings(this, "android.settings.APPLICATION_DETAILS_SETTINGS",
+                    Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات الإشعارات");
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$10$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m40lambda$onCreate$10$comabdullahmudirinstMainActivity(View view) {
-        Safe.settings(this, "android.settings.USAGE_ACCESS_SETTINGS", null, "تعذر فتح إعدادات إحصائيات الاستخدام");
-    }
+    private View permsScreen() {
+        ScrollView s = scroller();
+        LinearLayout page = page();
+        s.addView(page);
+        page.addView(Ds.headline(this, "الصلاحيات"));
+        TextView sub = Ds.body(this, "كل صلاحية بتطلبها بسبب واحد مكتوب تحتها. اللي ناقص بيتقفل تلقائيًا ومش بيشتغل.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
+        page.addView(sub);
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$onCreate$11$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m41lambda$onCreate$11$comabdullahmudirinstMainActivity(View view) {
-        Safe.settings(this, "android.settings.action.MANAGE_WRITE_SETTINGS", Uri.parse("package:" + getPackageName()), "تعذر فتح إعدادات تعديل النظام");
-    }
-
-    void renderAllow() {
-        String str;
-        this.allowBox.removeAllViews();
-        this.allowBox.addView(tv("إنست لا يستطيع فتح أي تطبيق إلا لو أضفته هنا. تطبيقات البنوك والدفع وكلمات السر والإعدادات ممنوعة دائمًا.", 13, MUTED, false));
-        PackageManager packageManager = getPackageManager();
-        for (final String str2 : Policy.allowed(this)) {
-            try {
-                str = String.valueOf(packageManager.getApplicationLabel(packageManager.getApplicationInfo(str2, 0)));
-            } catch (Exception unused) {
-                str = str2;
+        List<Perm> all = permissions();
+        int granted = 0;
+        for (Perm p : all) {
+            if (p.granted) {
+                granted++;
             }
-            this.allowBox.addView(permRow(str, "حذف", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda1
-                @Override // android.view.View.OnClickListener
-                public final void onClick(View view) {
-                    MainActivity.this.m56lambda$renderAllow$12$comabdullahmudirinstMainActivity(str2, view);
-                }
-            }));
         }
-        Button btn = btn("إضافة تطبيق", S2, TXT);
-        btn.setOnClickListener(new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda2
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m57lambda$renderAllow$13$comabdullahmudirinstMainActivity(view);
+        LinearLayout prog = Ds.card(this);
+        prog.addView(Ds.progress(this, granted, all.size()));
+        TextView note = Ds.meta(this, granted == all.size() ? "كل حاجة مظبوطة" : "كمّل اللي ناقص عشان التطبيق يشتغل كامل");
+        note.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+        prog.addView(note);
+        page.addView(prog);
+
+        String lastGroup = "";
+        LinearLayout groupCard = null;
+        boolean firstInGroup = true;
+        for (final Perm p : all) {
+            if (!p.group.equals(lastGroup)) {
+                lastGroup = p.group;
+                page.addView(Ds.section(this, p.group, ""));
+                groupCard = Ds.cardWithRows(this);
+                page.addView(groupCard);
+                firstInGroup = true;
+            }
+            TextView chip = Ds.chip(this, p.granted ? "مفعّل" : "ناقص", p.granted ? "ok" : "warn");
+            LinearLayout row = Ds.listRow(this, null, p.title, p.why, chip, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    p.run.run();
+                }
+            });
+            if (!firstInGroup) {
+                groupCard.addView(Ds.divider(this));
+            }
+            groupCard.addView(row);
+            firstInGroup = false;
+        }
+        return s;
+    }
+
+    // ===== الوصول =====
+
+    private View accessScreen() {
+        ScrollView s = scroller();
+        LinearLayout page = page();
+        s.addView(page);
+        page.addView(Ds.headline(this, "الوصول"));
+        TextView sub = Ds.body(this, "التطبيقات اللي إنست يقدر يفتحها، والدخول المحفوظ، وجلسات المتصفح. كل ده على الهاتف بس.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
+        page.addView(sub);
+
+        page.addView(Ds.section(this, "التطبيقات المسموح فتحها", String.valueOf(Policy.allowed(this).size())));
+        LinearLayout allowCard = Ds.cardWithRows(this);
+        page.addView(allowCard);
+        PackageManager pm = getPackageManager();
+        List<String> allowed = new ArrayList<>(Policy.allowed(this));
+        if (allowed.isEmpty()) {
+            allowCard.addView(Ds.empty(this, "shield", "مفيش تطبيقات مسموحة",
+                    "إنست مش هيقدر يفتح أي تطبيق غير اللي تضيفه هنا. البنوك والدفع وكلمات السر والإعدادات ممنوعة دايمًا.",
+                    "إضافة تطبيق", new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            pickApp();
+                        }
+                    }));
+        } else {
+            for (final String pkg : allowed) {
+                String label;
+                try {
+                    label = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+                } catch (Exception e) {
+                    label = pkg;
+                }
+                TextView del = Ds.button(this, "حذف", Ds.BTN_TEXT);
+                del.setTextColor(Theme.DANGER);
+                del.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+                del.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Policy.remove(MainActivity.this, pkg);
+                        selectTab(TAB_ACCESS);
+                    }
+                });
+                allowCard.addView(Ds.listRow(this, "device", label, pkg, del, null));
+                allowCard.addView(Ds.divider(this));
+            }
+            TextView add = Ds.button(this, "إضافة تطبيق", Ds.BTN_TONAL);
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+            ap.setMargins(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+            add.setLayoutParams(ap);
+            add.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pickApp();
+                }
+            });
+            allowCard.addView(add);
+        }
+
+        page.addView(Ds.section(this, "الدخول المحفوظ", "مشفّر"));
+        LinearLayout logins = Ds.cardWithRows(this);
+        page.addView(logins);
+        List<String> sites = LoginStore.sites(this);
+        if (sites.isEmpty()) {
+            logins.addView(Ds.empty(this, "key", "مفيش دخول محفوظ",
+                    "افتح موقع في المتصفح العائم، اكتب الدخول بنفسك، وبعدها اضغط «حفظ الدخول».", null, null));
+        } else {
+            for (final String site : sites) {
+                TextView del = Ds.button(this, "حذف", Ds.BTN_TEXT);
+                del.setTextColor(Theme.DANGER);
+                del.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+                del.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        LoginStore.delete(MainActivity.this, site);
+                        selectTab(TAB_ACCESS);
+                    }
+                });
+                logins.addView(Ds.listRow(this, "link", site, "مشفّر بمفتاح الجهاز", del, null));
+                logins.addView(Ds.divider(this));
+            }
+        }
+        LinearLayout cookies = Ds.card(this);
+        cookies.addView(Ds.subtitle(this, "جلسات المتصفح"));
+        TextView cw = Ds.body(this, "الكوكيز بتاعة المواقع اللي فتحتها. مسحها بيخرجك من كل المواقع.");
+        cw.setPadding(0, Theme.dp(this, 4), 0, Theme.dp(this, Theme.SP3));
+        cookies.addView(cw);
+        TextView clear = Ds.button(this, "مسح جلسات المتصفح", Ds.BTN_OUTLINED);
+        clear.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                CookieManager.getInstance().removeAllCookies(null);
+                CookieManager.getInstance().flush();
+                Safe.toast(MainActivity.this, "تم مسح جلسات المتصفح");
             }
         });
-        this.allowBox.addView(btn, new LinearLayout.LayoutParams(TXT, dp(44)));
+        cookies.addView(clear);
+        page.addView(cookies);
+        return s;
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$renderAllow$12$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m56lambda$renderAllow$12$comabdullahmudirinstMainActivity(String str, View view) {
-        Policy.remove(this, str);
-        renderAllow();
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$renderAllow$13$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m57lambda$renderAllow$13$comabdullahmudirinstMainActivity(View view) {
-        pickApp();
-    }
-
-    void pickApp() {
-        PackageManager packageManager = getPackageManager();
-        List<ResolveInfo> queryIntentActivities = packageManager.queryIntentActivities(new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
-        ArrayList arrayList = new ArrayList();
-        final ArrayList arrayList2 = new ArrayList();
-        TreeMap treeMap = new TreeMap(String.CASE_INSENSITIVE_ORDER);
-        for (ResolveInfo resolveInfo : queryIntentActivities) {
-            String str = resolveInfo.activityInfo.packageName;
-            if (Policy.blockedReason(str) == null && !Policy.allowed(this).contains(str)) {
-                treeMap.put(String.valueOf(resolveInfo.loadLabel(packageManager)) + "  (" + str + ")", str);
+    private void pickApp() {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> apps = pm.queryIntentActivities(
+                new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
+        final ArrayList<String> labels = new ArrayList<>();
+        final ArrayList<String> packages = new ArrayList<>();
+        TreeMap<String, String> sorted = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (ResolveInfo ri : apps) {
+            String pkg = ri.activityInfo.packageName;
+            if (Policy.blockedReason(pkg) == null && !Policy.allowed(this).contains(pkg)) {
+                sorted.put(ri.loadLabel(pm) + "  (" + pkg + ")", pkg);
             }
         }
-        for (Object o : treeMap.entrySet()) {
-            Map.Entry entry = (Map.Entry) o;
-            arrayList.add((String) entry.getKey());
-            arrayList2.add((String) entry.getValue());
+        for (Map.Entry<String, String> e : sorted.entrySet()) {
+            labels.add(e.getKey());
+            packages.add(e.getValue());
         }
         try {
-        new AlertDialog.Builder(this).setTitle("اختر تطبيقًا للسماح").setItems((CharSequence[]) arrayList.toArray(new String[0]), new DialogInterface.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda24
-            @Override // android.content.DialogInterface.OnClickListener
-            public final void onClick(DialogInterface dialogInterface, int i) {
-                MainActivity.this.m50lambda$pickApp$14$comabdullahmudirinstMainActivity(arrayList2, dialogInterface, i);
-            }
-        }).setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null).show();
+            new AlertDialog.Builder(this)
+                    .setTitle("اختر تطبيقًا للسماح")
+                    .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int i) {
+                            Policy.add(MainActivity.this, packages.get(i));
+                            selectTab(TAB_ACCESS);
+                        }
+                    })
+                    .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                    .show();
         } catch (Throwable e) {
             Safe.toast(this, "تعذر فتح قائمة التطبيقات");
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$pickApp$14$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m50lambda$pickApp$14$comabdullahmudirinstMainActivity(List list, DialogInterface dialogInterface, int i) {
-        Policy.add(this, (String) list.get(i));
-        renderAllow();
-    }
+    // ===== السجل =====
 
-    void renderLogins() {
-        this.loginsBox.removeAllViews();
-        List<String> sites = LoginStore.sites(this);
-        if (sites.isEmpty()) {
-            this.loginsBox.addView(tv("لا يوجد دخول محفوظ. افتح موقعًا في المتصفح العائم، اكتب الدخول بنفسك، ثم اضغط «حفظ الدخول».", 14, MUTED, false));
-        }
-        for (final String str : sites) {
-            this.loginsBox.addView(permRow(str, "حذف", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda7
-                @Override // android.view.View.OnClickListener
-                public final void onClick(View view) {
-                    MainActivity.this.m58lambda$renderLogins$15$comabdullahmudirinstMainActivity(str, view);
+    private View logScreen() {
+        ScrollView s = scroller();
+        LinearLayout page = page();
+        s.addView(page);
+        page.addView(Ds.headline(this, "السجل"));
+        TextView sub = Ds.body(this, "كل جلسة متصفح أو تحكم بتتسجل هنا: متى بدأت، وإيه اللي حصل، وليه انتهت. ما بتغادرش الهاتف.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
+        page.addView(sub);
+
+        String crash = Crash.text(this);
+        if (!crash.isEmpty()) {
+            LinearLayout c = Ds.card(this);
+            c.setBackground(Ds.shape(Ds.blend(Theme.DANGER, Theme.S1, 0.10f), Theme.R_CARD, Ds.blend(Theme.DANGER, Theme.S1, 0.35f), this));
+            c.addView(Ds.text(this, "آخر خطأ على الجهاز", Theme.SUBTITLE, Theme.DANGER, true));
+            TextView t = Ds.text(this, crash, Theme.META, Theme.INK2, false);
+            t.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP3));
+            c.addView(t);
+            TextView cl = Ds.button(this, "مسح", Ds.BTN_OUTLINED);
+            cl.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            cl.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Crash.clear(MainActivity.this);
+                    selectTab(TAB_LOG);
                 }
-            }));
+            });
+            c.addView(cl);
+            page.addView(c);
         }
-        this.loginsBox.addView(permRow("جلسات المتصفح (الكوكيز)", "مسح", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda8
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m59lambda$renderLogins$16$comabdullahmudirinstMainActivity(view);
+
+        List<String> lines = SessLog.read(this);
+        page.addView(Ds.section(this, "سجل الجلسات", lines.isEmpty() ? "" : String.valueOf(lines.size())));
+        LinearLayout card = Ds.cardWithRows(this);
+        page.addView(card);
+        if (lines.isEmpty()) {
+            card.addView(Ds.empty(this, "clock", "لسه مفيش حاجة",
+                    "أول ما تبدأ جلسة تحكم أو متصفح، هتلاقي تفاصيلها هنا.", null, null));
+        } else {
+            int from = Math.max(0, lines.size() - 30);
+            for (int i = lines.size() - 1; i >= from; i--) {
+                TextView t = Ds.text(this, lines.get(i), Theme.META, Theme.INK2, false);
+                t.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+                card.addView(t);
+                if (i > from) {
+                    card.addView(Ds.divider(this));
+                }
             }
-        }));
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$renderLogins$15$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m58lambda$renderLogins$15$comabdullahmudirinstMainActivity(String str, View view) {
-        LoginStore.delete(this, str);
-        renderLogins();
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$renderLogins$16$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m59lambda$renderLogins$16$comabdullahmudirinstMainActivity(View view) {
-        CookieManager.getInstance().removeAllCookies(null);
-        CookieManager.getInstance().flush();
-        Toast.makeText(this, "تم مسح جلسات المتصفح", 0).show();
-    }
-
-    void renderSessLog() {
-        this.sessLogBox.removeAllViews();
-        List<String> read = SessLog.read(this);
-        if (read.isEmpty()) {
-            this.sessLogBox.addView(tv("لا يوجد شيء بعد. كل جلسة متصفح أو تحكم تُسجَّل هنا: متى بدأت، ماذا حدث فيها، ولماذا انتهت. لا يقرأها إنست ولا تغادر الهاتف.", 14, MUTED, false));
-            return;
+            TextView clear = Ds.button(this, "مسح السجل", Ds.BTN_TEXT);
+            clear.setTextColor(Theme.DANGER);
+            clear.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            clear.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    SessLog.clear(MainActivity.this);
+                    selectTab(TAB_LOG);
+                }
+            });
+            card.addView(clear);
         }
-        int max = Math.max(0, read.size() - 15);
-        for (int size = read.size() + TXT; size >= max; size += TXT) {
-            this.sessLogBox.addView(tv(read.get(size), 12, MUTED, false));
-        }
-        this.sessLogBox.addView(permRow("آخر " + Math.min(15, read.size()) + " سطر من أصل " + read.size(), "مسح السجل", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda3
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m60lambda$renderSessLog$17$comabdullahmudirinstMainActivity(view);
+        return s;
+    }
+
+    // ===== الإعدادات =====
+
+    private View settingsScreen() {
+        ScrollView s = scroller();
+        LinearLayout page = page();
+        s.addView(page);
+        page.addView(Ds.headline(this, "الإعدادات"));
+        TextView sub = Ds.body(this, "الجهاز والباكند والمتصفح العائم.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
+        page.addView(sub);
+
+        page.addView(Ds.section(this, "الجهاز", ""));
+        LinearLayout dev = Ds.card(this);
+        dev.addView(Ds.subtitle(this, Pair.linked(this) ? "الجهاز مربوط" : "الجهاز مش مربوط"));
+        TextView dline = Ds.body(this, Pair.linked(this)
+                ? (Pair.keyMode(this) ? "بمفتاح إنست · بصمة " + Pair.keyFp(this) : "بالكود · بصمة " + Pair.keyFp(this))
+                : "اربطه عشان يستقبل المهام");
+        dline.setPadding(0, Theme.dp(this, 4), 0, Theme.dp(this, Theme.SP3));
+        dev.addView(dline);
+        TextView go = Ds.button(this, Pair.linked(this) ? "أجهزتك" : "ربط الجهاز", Ds.BTN_TONAL);
+        go.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Safe.open(MainActivity.this, new Intent(MainActivity.this,
+                        Pair.linked(MainActivity.this) ? DevicesActivity.class : PairActivity.class));
             }
-        }));
+        });
+        dev.addView(go);
+        page.addView(dev);
+
+        page.addView(Ds.section(this, "الباكند", ""));
+        LinearLayout back = Ds.card(this);
+        back.addView(Ds.subtitle(this, Cfg.custom(this) ? "قاعدة مخصصة" : "الإعدادات الافتراضية"));
+        TextView bnote = Ds.body(this, Cfg.custom(this)
+                ? "التطبيق متصل بقاعدة Firebase بتاعتك."
+                : "من غير بلوك إعدادات، التطبيق مش هيقدر يستقبل أوامر.");
+        bnote.setPadding(0, Theme.dp(this, 4), 0, Theme.dp(this, Theme.SP3));
+        back.addView(bnote);
+        TextView bgo = Ds.button(this, "إعدادات الباكند", Ds.BTN_TONAL);
+        bgo.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+        bgo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Safe.open(MainActivity.this, new Intent(MainActivity.this, BackendActivity.class));
+            }
+        });
+        back.addView(bgo);
+        page.addView(back);
+
+        page.addView(Ds.section(this, "المتصفح", ""));
+        LinearLayout br = Ds.card(this);
+        br.addView(Ds.body(this, "المتصفح العائم بيفتح فوق أي تطبيق، وبيشتغل بجلسة موافق عليها."));
+        TextView bshow = Ds.button(this, "إظهار المتصفح العائم", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        sp.setMargins(0, Theme.dp(this, Theme.SP3), 0, 0);
+        bshow.setLayoutParams(sp);
+        bshow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    if (FloatBrowser.canShow(MainActivity.this)) {
+                        FloatBrowser.ensure(getApplicationContext());
+                    } else {
+                        FloatBrowser.requestPermission(MainActivity.this);
+                    }
+                } catch (Throwable e) {
+                    SessLog.add(MainActivity.this, "المتصفح العائم فشل: " + e);
+                    Safe.toast(MainActivity.this, "تعذر فتح المتصفح العائم: " + e.getMessage());
+                }
+            }
+        });
+        br.addView(bshow);
+        page.addView(br);
+
+        page.addView(Ds.section(this, "عن التطبيق", ""));
+        LinearLayout about = Ds.cardWithRows(this);
+        page.addView(about);
+        about.addView(Ds.listRow(this, null, "الإصدار", "2.2.0 · 41", null, null));
+        about.addView(Ds.divider(this));
+        about.addView(Ds.listRow(this, null, "الحزمة", "com.abdullah.mudirinst", null, null));
+        about.addView(Ds.divider(this));
+        about.addView(Ds.listRow(this, null, "مجاني", "مش للبيع ومش معمول للربح", null, null));
+        return s;
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$renderSessLog$17$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m60lambda$renderSessLog$17$comabdullahmudirinstMainActivity(View view) {
-        SessLog.clear(this);
-        renderSessLog();
-    }
+    // ===== التحديث =====
 
-    View permRow(String str, String str2, View.OnClickListener onClickListener) {
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(0);
-        linearLayout.setGravity(16);
-        linearLayout.setPadding(0, dp(8), 0, dp(8));
-        linearLayout.addView(tv(str, 14, TXT, false), new LinearLayout.LayoutParams(0, -2, 1.0f));
-        Button btn = btn(str2, S2, TXT);
-        btn.setTextSize(14.0f);
-        btn.setOnClickListener(onClickListener);
-        linearLayout.addView(btn, new LinearLayout.LayoutParams(-2, dp(40)));
-        return linearLayout;
-    }
-
-    @Override // android.app.Activity
+    @Override
     protected void onResume() {
         super.onResume();
-        this.visible = true;
-        if (this.loginsBox != null) {
-            renderLogins();
-        }
-        if (this.sessLogBox != null) {
-            renderSessLog();
-        }
+        visible = true;
+        selectTab(tab);
         tick();
     }
 
-    @Override // android.app.Activity
+    @Override
     protected void onPause() {
         super.onPause();
-        this.visible = false;
+        visible = false;
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    public void tick() {
-        if (this.visible) {
-            refresh();
-            this.h.postDelayed(new Runnable() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda6
-                @Override // java.lang.Runnable
-                public final void run() {
-                    MainActivity.this.tick();
-                }
-            }, 3000L);
-        }
-    }
-
-    void refresh() {
-        if (this.devStatus != null) {
-            boolean linked = Pair.linked(this);
-            this.devStatus.setText(linked ? (Pair.keyMode(this) ? "مربوط بمفتاح إنست (بصمة " + Pair.keyFp(this) + ")" : "مربوط بالكود (بصمة الجهاز " + Pair.keyFp(this) + ")") : "الجهاز مش مربوط بأي حساب");
-            this.devStatus.setTextColor(linked ? GREEN : YELLOW);
-            this.devBtn.setText(linked ? "أجهزتك" : "ربط الجهاز");
-            this.sw.setEnabled(linked);
-        }
-        boolean enabled = Tasks.enabled(this);
-        boolean z = WatcherService.connected;
-        this.status.setText(!enabled ? "الاستماع متوقف" : z ? "متصل ويستقبل المهام" : "جاري الاتصال...");
-        this.status.setTextColor(!enabled ? RED : z ? GREEN : YELLOW);
-        if (enabled && !z) {
-            try {
-                WatcherService.start(this);
-            } catch (Exception unused) {
-            }
-        }
-        new Thread(new Runnable() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda0
-            @Override // java.lang.Runnable
-            public final void run() {
-                MainActivity.this.m52lambda$refresh$20$comabdullahmudirinstMainActivity();
-            }
-        }).start();
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$refresh$20$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m52lambda$refresh$20$comabdullahmudirinstMainActivity() {
-        try {
-            JSONObject tasks = Api.tasks();
-            final ArrayList arrayList = new ArrayList();
-            Iterator<String> keys = tasks.keys();
-            while (keys.hasNext()) {
-                String next = keys.next();
-                JSONObject optJSONObject = tasks.optJSONObject(next);
-                if (optJSONObject != null) {
-                    optJSONObject.put("id", next);
-                    arrayList.add(optJSONObject);
-                }
-            }
-            Collections.sort(arrayList, new Comparator() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda4
-                @Override // java.util.Comparator
-                public final int compare(Object obj, Object obj2) {
-                    int compare;
-                    compare = Long.compare(((JSONObject) obj2).optLong("createdAt"), ((JSONObject) obj).optLong("createdAt"));
-                    return compare;
-                }
-            });
-            final String jSONObject = tasks.toString();
-            this.h.post(new Runnable() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda5
-                @Override // java.lang.Runnable
-                public final void run() {
-                    MainActivity.this.m51lambda$refresh$19$comabdullahmudirinstMainActivity(arrayList, jSONObject);
-                }
-            });
-        } catch (Exception unused) {
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* JADX WARN: Multi-variable type inference failed */
-    /* JADX WARN: Type inference failed for: r4v7 */
-    /* JADX WARN: Type inference failed for: r4v8, types: [boolean, int] */
-    /* JADX WARN: Type inference failed for: r4v9 */
-    /* renamed from: render, reason: merged with bridge method [inline-methods] */
-    public void m51lambda$refresh$19$comabdullahmudirinstMainActivity(List<JSONObject> list, String str) {
-        int i;
-        int i2;
-        int r4;
-        int i3;
-        long j;
-        String str2;
-        long currentTimeMillis = System.currentTimeMillis();
-        String str3 = str + (currentTimeMillis / 5000);
-        if (str3.equals(this.lastSig)) {
+    private void tick() {
+        if (!visible) {
             return;
         }
-        this.lastSig = str3;
-        this.pendingBox.removeAllViews();
-        this.historyBox.removeAllViews();
-        SimpleDateFormat simpleDateFormat = new SimpleDateFormat("d/M HH:mm", Locale.US);
-        int i4 = 0;
-        int i5 = 0;
-        for (JSONObject jSONObject : list) {
-            String optString = jSONObject.optString("status");
-            final String optString2 = jSONObject.optString("type");
-            final String optString3 = jSONObject.optString("id");
-            if ((optString.isEmpty() || "pending".equals(optString)) && currentTimeMillis < jSONObject.optLong("expiresAt") && Collector.allowed(optString2)) {
-                i4++;
-                LinearLayout card = card();
-                card.addView(tv(Collector.label(optString2), 18, TXT, true));
-                JSONObject optJSONObject = jSONObject.optJSONObject("params");
-                if (optJSONObject != null && optJSONObject.length() > 0) {
-                    card.addView(tv(optJSONObject.toString(), 14, MUTED, false));
+        updateRings();
+        h.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                tick();
+            }
+        }, 1000L);
+    }
+
+    private void updateRings() {
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < rings.size(); i++) {
+            long left = ringDeadlines.get(i) - now;
+            long total = Math.max(1, ringDeadlines.get(i) - lastSync);
+            rings.get(i).setProgress(Math.max(0f, Math.min(1f, left / (float) total)));
+            TextView label = ringLabels.get(i);
+            if (label != null) {
+                label.setText(left <= 0 ? "انتهت" : Math.max(1, left / 1000) + " ث");
+                label.setTextColor(left <= 0 ? Theme.DANGER : Theme.INK3);
+            }
+        }
+    }
+
+    private void refresh() {
+        if (tab != TAB_HOME) {
+            return;
+        }
+        if (statusText != null) {
+            boolean linked = Pair.linked(this);
+            boolean enabled = Tasks.enabled(this);
+            boolean connected = WatcherService.connected;
+            if (!linked) {
+                statusText.setText("الجهاز مش مربوط");
+                statusText.setTextColor(Theme.INK);
+                statusSub.setText("اربطه بحسابك عشان يستقبل المهام");
+            } else if (!enabled) {
+                statusText.setText("الاستماع متوقف");
+                statusText.setTextColor(Theme.WARN);
+                statusSub.setText("مفيش أوامر بتوصل دلوقتي");
+            } else if (connected) {
+                statusText.setText("متصل ويستقبل المهام");
+                statusText.setTextColor(Theme.OK);
+                statusSub.setText("كل أمر بيوصلك هنا قبل التنفيذ");
+            } else {
+                statusText.setText("جاري الاتصال…");
+                statusText.setTextColor(Theme.WARN);
+                statusSub.setText("لو فضل كده، اتأكد من النت");
+            }
+            if (listenToggle != null) {
+                listenToggle.setEnabled(linked);
+            }
+            if (deviceLine != null) {
+                deviceLine.setText(linked
+                        ? (Pair.keyMode(this) ? "مربوط بمفتاح إنست · " + Pair.keyFp(this)
+                        : "مربوط بالكود · " + Pair.keyFp(this))
+                        : "مش مربوط بأي حساب");
+            }
+            if (syncLine != null && lastSync > 0) {
+                syncLine.setText("آخر تحديث " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(lastSync)));
+            }
+            if (enabled && !connected) {
+                try {
+                    WatcherService.start(this);
+                } catch (Exception ignored) {
                 }
-                TextView tv = tv("بتنتهي خلال " + Math.max(1L, (jSONObject.optLong("expiresAt") - currentTimeMillis) / 1000) + " ثانية", 12, MUTED, false);
-                tv.setPadding(0, dp(4), 0, dp(12));
-                card.addView(tv);
-                LinearLayout linearLayout = new LinearLayout(this);
-                Button btn = btn("موافقة", ACCENT, TXT);
-                Button btn2 = btn("رفض", S2, TXT);
-                btn.setOnClickListener(new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda21
-                    @Override // android.view.View.OnClickListener
-                    public final void onClick(View view) {
-                        MainActivity.this.m53lambda$render$21$comabdullahmudirinstMainActivity(optString3, view);
+            }
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject tasks = Api.tasks();
+                    final ArrayList<JSONObject> list = new ArrayList<>();
+                    Iterator<String> keys = tasks.keys();
+                    while (keys.hasNext()) {
+                        String id = keys.next();
+                        JSONObject o = tasks.optJSONObject(id);
+                        if (o != null) {
+                            o.put("id", id);
+                            list.add(o);
+                        }
                     }
-                });
-                btn2.setOnClickListener(new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda22
-                    @Override // android.view.View.OnClickListener
-                    public final void onClick(View view) {
-                        MainActivity.this.m54lambda$render$22$comabdullahmudirinstMainActivity(optString3, view);
-                    }
-                });
-                LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(0, dp(48), 1.0f);
-                layoutParams.setMargins(dp(4), 0, dp(4), 0);
-                linearLayout.addView(btn, layoutParams);
-                linearLayout.addView(btn2, layoutParams);
-                card.addView(linearLayout);
-                this.pendingBox.addView(card);
-            } else if (i5 < 15) {
-                i5++;
-                LinearLayout card2 = card();
-                j = currentTimeMillis;
-                card2.setPadding(dp(16), dp(12), dp(16), dp(12));
-                if (optString.equals("done")) {
-                    str2 = "تم";
-                } else if (optString.equals("rejected")) {
-                    str2 = "مرفوض";
-                } else if (optString.equals("error")) {
-                    str2 = "خطأ";
-                } else {
-                    str2 = (optString.equals("expired") || optString.equals("pending")) ? "منتهي" : optString.equals("approved") ? "جاري" : optString;
-                }
-                int i6 = optString.equals("done") ? GREEN : optString.equals("error") ? RED : MUTED;
-                LinearLayout linearLayout2 = new LinearLayout(this);
-                linearLayout2.addView(tv(Collector.label(optString2), 16, TXT, true), new LinearLayout.LayoutParams(0, -2, 1.0f));
-                linearLayout2.addView(tv(str2, 14, i6, true));
-                card2.addView(linearLayout2);
-                card2.addView(tv(simpleDateFormat.format(new Date(jSONObject.optLong("createdAt"))), 12, MUTED, false));
-                if (jSONObject.has("result")) {
-                    final String pretty = jSONObject.optJSONObject("result") != null ? pretty(jSONObject.optJSONObject("result")) : jSONObject.optString("result");
-                    card2.setOnClickListener(new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda23
-                        @Override // android.view.View.OnClickListener
-                        public final void onClick(View view) {
-                            MainActivity.this.m55lambda$render$23$comabdullahmudirinstMainActivity(optString2, pretty, view);
+                    Collections.sort(list, new Comparator<JSONObject>() {
+                        @Override
+                        public int compare(JSONObject a, JSONObject b) {
+                            return Long.compare(b.optLong("createdAt"), a.optLong("createdAt"));
                         }
                     });
+                    final String sig = tasks.toString();
+                    h.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            renderTasks(list, sig);
+                        }
+                    });
+                } catch (Exception ignored) {
                 }
-                this.historyBox.addView(card2);
-                currentTimeMillis = j;
-            }
-            j = currentTimeMillis;
-            currentTimeMillis = j;
-        }
-        if (i4 == 0) {
-            i = 14;
-            i2 = MUTED;
-            r4 = 0;
-            TextView tv2 = tv("مفيش مهام دلوقتي", 14, MUTED, false);
-            i3 = 12;
-            tv2.setPadding(0, 0, 0, dp(12));
-            this.pendingBox.addView(tv2);
-        } else {
-            i = 14;
-            i2 = MUTED;
-            r4 = 0;
-            i3 = 12;
-        }
-        if (i5 == 0) {
-            TextView tv3 = tv("لسه مفيش مهام سابقة", i, i2, false);
-            tv3.setPadding(r4, r4, r4, dp(i3));
-            this.historyBox.addView(tv3);
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$render$21$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m53lambda$render$21$comabdullahmudirinstMainActivity(String str, View view) {
-        act(str, true);
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$render$22$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m54lambda$render$22$comabdullahmudirinstMainActivity(String str, View view) {
-        act(str, false);
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$render$23$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m55lambda$render$23$comabdullahmudirinstMainActivity(String str, String str2, View view) {
-        Safe.dialog(this, Collector.label(str), str2);
-    }
-
-    String pretty(JSONObject jSONObject) {
-        try {
-            return jSONObject.toString(2);
-        } catch (Exception unused) {
-            return jSONObject.toString();
-        }
-    }
-
-    void act(final String str, final boolean z) {
-        ((NotificationManager) getSystemService("notification")).cancel(str.hashCode());
-        new Thread(new Runnable() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda25
-            @Override // java.lang.Runnable
-            public final void run() {
-                MainActivity.this.m37lambda$act$25$comabdullahmudirinstMainActivity(str, z);
             }
         }).start();
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$act$25$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m37lambda$act$25$comabdullahmudirinstMainActivity(String str, boolean z) {
-        final String decide = Tasks.decide(getApplicationContext(), str, z);
-        this.h.post(new Runnable() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda26
-            @Override // java.lang.Runnable
-            public final void run() {
-                MainActivity.this.m36lambda$act$24$comabdullahmudirinstMainActivity(decide);
-            }
-        });
-    }
-
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* renamed from: lambda$act$24$com-abdullah-mudirinst-MainActivity, reason: not valid java name */
-    public /* synthetic */ void m36lambda$act$24$comabdullahmudirinstMainActivity(String str) {
-        Toast.makeText(this, str, 1).show();
-        this.lastSig = "";
-        refresh();
-    }
-
-    @Override // android.app.Activity
-    public void onRequestPermissionsResult(int i, String[] strArr, int[] iArr) {
-        if (i != 2 || iArr.length <= 0 || iArr[0] != 0 || Build.VERSION.SDK_INT < 29) {
+    private void renderTasks(List<JSONObject> list, String sig) {
+        lastSync = System.currentTimeMillis();
+        String newSig = sig + (lastSync / 5000);
+        if (newSig.equals(lastSig) || pendingBox == null || historyBox == null) {
             return;
         }
-        Toast.makeText(this, "للقراءة من الإشعار اختار الموقع: السماح دائمًا من الإعدادات", 1).show();
-    }
-
-    void showCrash() {
-        String text = Crash.text(this);
-        if (text.isEmpty()) {
-            return;
+        lastSig = newSig;
+        pendingBox.removeAllViews();
+        historyBox.removeAllViews();
+        rings.clear();
+        ringDeadlines.clear();
+        ringLabels.clear();
+        SimpleDateFormat fmt = new SimpleDateFormat("d/M HH:mm", Locale.US);
+        long now = System.currentTimeMillis();
+        int pending = 0;
+        int history = 0;
+        for (final JSONObject task : list) {
+            String status = task.optString("status");
+            final String type = task.optString("type");
+            final String id = task.optString("id");
+            long expires = task.optLong("expiresAt");
+            if ((status.isEmpty() || "pending".equals(status)) && now < expires && Collector.allowed(type)) {
+                pending++;
+                pendingBox.addView(pendingCard(id, type, task.optJSONObject("params"), expires));
+            } else if (history < 15) {
+                history++;
+                historyBox.addView(historyRow(id, type, status, task, fmt));
+            }
         }
-        final LinearLayout box = card();
-        box.addView(tv("آخر خطأ على الجهاز (صوّره وابعته)", 15, RED, true));
-        box.addView(tv(text, 11, MUTED, false));
-        Button clear = btn("مسح", ACCENT, TXT);
-        clear.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Crash.clear(MainActivity.this);
-                MainActivity.this.root.removeView(box);
-            }
-        });
-        box.addView(clear);
-        this.root.addView(box);
+        if (pending == 0) {
+            LinearLayout empty = Ds.card(this);
+            empty.addView(Ds.empty(this, "check", "مفيش حاجة مستنية",
+                    "أي طلب جديد هيظهر هنا، وبرضه في الإشعارات.", null, null));
+            pendingBox.addView(empty);
+        }
+        if (history == 0) {
+            LinearLayout empty = Ds.card(this);
+            empty.addView(Ds.empty(this, "clock", "لسه مفيش مهام",
+                    "أول أمر يوصلك هيبان هنا بنتيجته.", null, null));
+            historyBox.addView(empty);
+        }
     }
 
-    LinearLayout deviceCard() {
-        LinearLayout c = card();
-        this.devStatus = tv("...", 18, TXT, true);
-        c.addView(this.devStatus);
-        TextView note = tv("كل جهاز له مفتاحه وحسابه، ومحدش يتحكم في جهاز حد", 13, MUTED, false);
-        note.setPadding(0, dp(4), 0, dp(12));
-        c.addView(note);
-        Button b = btn("ربط الجهاز", ACCENT, TXT);
-        this.devBtn = b;
-        b.setOnClickListener(new View.OnClickListener() {
+    private View pendingCard(final String id, String type, JSONObject params, long expires) {
+        LinearLayout card = Ds.card(this);
+        LinearLayout head = Ds.row(this);
+        TextView title = Ds.subtitle(this, Collector.label(type));
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        LinearLayout ringBox = Ds.column(this);
+        ringBox.setGravity(Gravity.CENTER);
+        Ds.Ring ring = new Ds.Ring(this);
+        ringBox.addView(ring, new LinearLayout.LayoutParams(Theme.dp(this, 34), Theme.dp(this, 34)));
+        TextView left = Ds.text(this, "", Theme.MICRO, Theme.INK3, true);
+        left.setPadding(0, Theme.dp(this, 3), 0, 0);
+        ringBox.addView(left);
+        head.addView(ringBox, new LinearLayout.LayoutParams(-2, -2));
+        rings.add(ring);
+        ringDeadlines.add(expires);
+        ringLabels.add(left);
+        card.addView(head);
+
+        String detail = taskDetail(type, params);
+        if (!detail.isEmpty()) {
+            TextView body = Ds.text(this, detail, Theme.BODY, Theme.INK2, false);
+            body.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP3));
+            card.addView(body);
+        }
+
+        LinearLayout actions = Ds.row(this);
+        TextView no = Ds.button(this, "رفض", Ds.BTN_TONAL);
+        no.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        no.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
-                Safe.open(MainActivity.this, new Intent(MainActivity.this, Pair.linked(MainActivity.this) ? DevicesActivity.class : PairActivity.class));
+            public void onClick(View v) {
+                act(id, false);
             }
         });
-        c.addView(b);
-        return c;
+        TextView yes = Ds.button(this, "موافقة", Ds.BTN_FILLED);
+        LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
+        yp.setMarginStart(Theme.dp(this, Theme.SP2));
+        yes.setLayoutParams(yp);
+        yes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                act(id, true);
+            }
+        });
+        actions.addView(no);
+        actions.addView(yes);
+        card.addView(actions);
+        return card;
+    }
+
+    private String taskDetail(String type, JSONObject params) {
+        if (params == null) {
+            return "";
+        }
+        try {
+            if ("ui_plan".equals(type)) {
+                return UiPlan.describe(this, params);
+            }
+            if (Mutation.isMutation(type)) {
+                return Mutation.detail(this, type, params);
+            }
+        } catch (Throwable ignored) {
+        }
+        StringBuilder sb = new StringBuilder();
+        Iterator<String> keys = params.keys();
+        int n = 0;
+        while (keys.hasNext() && n < 6) {
+            String k = keys.next();
+            String v = String.valueOf(params.opt(k));
+            if (v.length() > 80) {
+                v = v.substring(0, 80) + "…";
+            }
+            if (sb.length() > 0) {
+                sb.append(" · ");
+            }
+            sb.append(k).append(": ").append(v);
+            n++;
+        }
+        return sb.toString();
+    }
+
+    private View historyRow(final String id, final String type, String status, JSONObject task, SimpleDateFormat fmt) {
+        String label;
+        String tone;
+        if ("done".equals(status)) {
+            label = "تم";
+            tone = "ok";
+        } else if ("rejected".equals(status)) {
+            label = "مرفوض";
+            tone = "danger";
+        } else if ("error".equals(status)) {
+            label = "خطأ";
+            tone = "danger";
+        } else if ("expired".equals(status) || "pending".equals(status)) {
+            label = "منتهي";
+            tone = "warn";
+        } else if ("approved".equals(status)) {
+            label = "جاري";
+            tone = "accent";
+        } else {
+            label = status;
+            tone = "muted";
+        }
+        TextView chip = Ds.chip(this, label, tone);
+        String when = fmt.format(new Date(task.optLong("createdAt")));
+        final String pretty = task.optJSONObject("result") != null ? pretty(task.optJSONObject("result")) : task.optString("result", "");
+        View.OnClickListener click = pretty.isEmpty() ? null : new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Safe.dialog(MainActivity.this, Collector.label(type), pretty);
+            }
+        };
+        LinearLayout card = Ds.cardWithRows(this);
+        card.addView(Ds.listRow(this, null, Collector.label(type), when, chip, click));
+        return card;
+    }
+
+    private String pretty(JSONObject o) {
+        try {
+            return o.toString(2);
+        } catch (Exception e) {
+            return o.toString();
+        }
+    }
+
+    private void act(final String id, final boolean approve) {
+        NotificationManager nm = (NotificationManager) getSystemService("notification");
+        if (nm != null) {
+            nm.cancel(id.hashCode());
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String result = Tasks.decide(getApplicationContext(), id, approve);
+                h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Toast.makeText(MainActivity.this, result, Toast.LENGTH_SHORT).show();
+                        lastSig = "";
+                        selectTab(TAB_HOME);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 2 && results.length > 0 && results[0] == 0 && Build.VERSION.SDK_INT >= 29) {
+            Toast.makeText(this, "للقراءة من الإشعار اختار الموقع: السماح دائمًا من الإعدادات", Toast.LENGTH_LONG).show();
+        }
+        selectTab(TAB_PERMS);
     }
 }

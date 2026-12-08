@@ -7,140 +7,176 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import java.net.URLEncoder;
 
-/** شاشة الربط: كود ٦ أرقام + لصق مفتاح إنست العام والموافقة. */
+/** شاشة الربط: الكود، الرسالة الجاهزة، والمفتاح الاختياري — بخطوات مرتّبة. */
 public class PairActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
-    private TextView msgView;
+    private TextView messageView;
     private TextView codeView;
-    private TextView hint;
     private TextView countdown;
-    private Button fresh;
-    private Button copy;
-    private Button approve;
+    private TextView hint;
+    private TextView copy;
+    private TextView fresh;
+    private TextView approve;
     private EditText keyInput;
+    private LinearLayout body;
+    private LinearLayout linkedCard;
 
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         Api.init(this);
-        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(Theme.BG);
+        getWindow().setNavigationBarColor(Theme.BG);
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.BLACK);
-        scroll.setLayoutDirection(1);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(1);
-        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 32), Ui.dp(this, 16), Ui.dp(this, 32));
+        scroll.setBackgroundColor(Theme.BG);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root = Ds.column(this);
+        root.setPadding(Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6),
+                Theme.dp(this, Theme.SP5), Theme.dp(this, Theme.SP6));
         scroll.addView(root);
         setContentView(scroll);
 
-        root.addView(Ui.tv(this, "ربط الجهاز", 24, Ui.TXT, true));
-        TextView sub = Ui.tv(this, "الكود بيتفتح ١٠ دقايق وباستخدام واحد", 14, Ui.MUTED, false);
-        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 20));
+        root.addView(Ds.headline(this, "ربط الجهاز"));
+        TextView sub = Ds.body(this, "الكود بيتفتح ١٠ دقايق وباستخدام واحد. ابعت الرسالة لإنست، وهو يربط الجهاز بحسابك.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
         root.addView(sub);
 
-        LinearLayout card = Ui.card(this);
-        card.addView(Ui.tv(this, "رسالة جاهزة تبعتها لإنست على واتساب", 14, Ui.MUTED, false));
-        this.msgView = Ui.tv(this, "", 13, Ui.TXT, false);
-        this.msgView.setTextIsSelectable(true);
-        this.msgView.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 10));
-        card.addView(this.msgView);
-        LinearLayout msgRow = new LinearLayout(this);
-        msgRow.setOrientation(0);
-        this.copy = Ui.btn(this, "انسخ الرسالة", Ui.S2, Ui.TXT);
-        msgRow.addView(this.copy, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        Button wa = Ui.btn(this, "واتساب", Ui.S1, Ui.TXT);
-        LinearLayout.LayoutParams waLp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
-        waLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
-        msgRow.addView(wa, waLp);
-        card.addView(msgRow);
-        this.codeView = Ui.tv(this, "------", 44, Ui.ACCENT, true);
-        this.codeView.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
-        card.addView(this.codeView);
-        this.countdown = Ui.tv(this, "", 14, Ui.MUTED, false);
-        card.addView(this.countdown);
-        this.hint = Ui.tv(this, "لو الرسالة مش ظاهرة، ابعت: اربط ------", 15, Ui.TXT, false);
-        this.hint.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
-        card.addView(this.hint);
-        root.addView(card);
+        linkedCard = Ds.card(this);
+        root.addView(linkedCard);
 
-        LinearLayout keyCard = Ui.card(this);
-        keyCard.addView(Ui.tv(this, "مفتاح إنست", 16, Ui.TXT, true));
-        TextView keyNote = Ui.tv(this, "الخانة دي اختيارية. لو عندك مفتاح إنست بيبدأ بـ MRKEY- الصقه ووافق. ولو مفيش، سيبها فاضية واضغط موافقة، والربط هيكمل بالرمز اللي في الرسالة.", 13, Ui.MUTED, false);
-        keyNote.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
-        keyCard.addView(keyNote);
-        this.keyInput = new EditText(this);
-        this.keyInput.setHint("MRKEY-...");
-        this.keyInput.setTextColor(Ui.TXT);
-        this.keyInput.setHintTextColor(Ui.MUTED);
-        this.keyInput.setTextSize(13.0f);
-        this.keyInput.setBackground(Ui.box(Ui.S1, 10));
-        this.keyInput.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        this.keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        this.keyInput.setMinLines(2);
-        keyCard.addView(this.keyInput);
-        LinearLayout keyRow = new LinearLayout(this);
-        keyRow.setOrientation(0);
-        Button paste = Ui.btn(this, "الصق", Ui.S2, Ui.TXT);
-        keyRow.addView(paste, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        this.approve = Ui.btn(this, "موافقة", Ui.ACCENT, Ui.TXT);
-        LinearLayout.LayoutParams apLp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
-        apLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
-        keyRow.addView(this.approve, apLp);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
-        rowLp.setMargins(0, Ui.dp(this, 10), 0, 0);
-        keyCard.addView(keyRow, rowLp);
-        root.addView(keyCard);
+        body = Ds.column(this);
+        root.addView(body);
 
-        this.fresh = Ui.btn(this, "كود جديد", Ui.S1, Ui.TXT);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
-        lp.setMargins(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
-        root.addView(this.fresh, lp);
+        LinearLayout codeCard = Ds.card(this);
+        body.addView(codeCard);
 
-        this.copy.setOnClickListener(new View.OnClickListener() {
+        TextView codeLabel = Ds.micro(this, "الكود");
+        codeLabel.setLetterSpacing(0.12f);
+        codeCard.addView(codeLabel);
+
+        codeView = Ds.text(this, "------", 44f, Theme.ACCENT, true);
+        codeView.setGravity(Gravity.CENTER);
+        codeView.setTextDirection(View.TEXT_DIRECTION_LTR);
+        codeView.setLetterSpacing(0.10f);
+        codeView.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, 2));
+        codeCard.addView(codeView);
+
+        countdown = Ds.text(this, "", Theme.META, Theme.INK3, false);
+        countdown.setGravity(Gravity.CENTER);
+        codeCard.addView(countdown);
+
+        hint = Ds.text(this, "", Theme.META, Theme.INK3, false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, Theme.dp(this, Theme.SP3), 0, 0);
+        codeCard.addView(hint);
+
+        codeCard.addView(Ds.divider(this));
+        TextView msgLabel = Ds.micro(this, "الرسالة الجاهزة");
+        msgLabel.setLetterSpacing(0.12f);
+        msgLabel.setPadding(0, Theme.dp(this, Theme.SP3), 0, Theme.dp(this, 2));
+        codeCard.addView(msgLabel);
+
+        LinearLayout msgBox = Ds.column(this);
+        msgBox.setBackground(Ds.shape(Theme.S2, Theme.R_ROW, Theme.OUTLINE, this));
+        msgBox.setPadding(Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP3),
+                Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP3));
+        messageView = Ds.text(this, "", Theme.META, Theme.INK2, false);
+        messageView.setTextIsSelectable(true);
+        msgBox.addView(messageView);
+        LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(-1, -2);
+        mb.setMargins(0, 0, 0, Theme.dp(this, Theme.SP3));
+        codeCard.addView(msgBox, mb);
+
+        LinearLayout msgRow = Ds.row(this);
+        copy = Ds.button(this, "انسخ الرسالة", Ds.BTN_FILLED);
+        copy.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        copy.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 copyMessage();
             }
         });
+        TextView wa = Ds.button(this, "واتساب", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
+        wp.setMarginStart(Theme.dp(this, Theme.SP2));
+        wa.setLayoutParams(wp);
         wa.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 openWhatsapp();
             }
         });
+        msgRow.addView(copy);
+        msgRow.addView(wa);
+        codeCard.addView(msgRow);
+
+        LinearLayout keyCard = Ds.card(this);
+        body.addView(keyCard);
+        keyCard.addView(Ds.subtitle(this, "مفتاح إنست (اختياري)"));
+        TextView keyNote = Ds.body(this,
+                "لو عندك مفتاح بيبدأ بـ MRKEY- الصقه ووافق. لو مفيش، سيب الخانة فاضية واضغط موافقة، والربط هيكمل بالرمز.");
+        keyNote.setPadding(0, Theme.dp(this, 4), 0, Theme.dp(this, Theme.SP3));
+        keyCard.addView(keyNote);
+
+        keyInput = Ds.field(this, "MRKEY-…");
+        keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        keyInput.setMinLines(2);
+        keyInput.setGravity(Gravity.TOP | Gravity.LEFT);
+        keyInput.setTextDirection(View.TEXT_DIRECTION_LTR);
+        keyCard.addView(keyInput, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout keyRow = Ds.row(this);
+        LinearLayout.LayoutParams kr = new LinearLayout.LayoutParams(-1, -2);
+        kr.setMargins(0, Theme.dp(this, Theme.SP3), 0, 0);
+        keyCard.addView(keyRow, kr);
+        TextView paste = Ds.button(this, "الصق", Ds.BTN_TONAL);
+        paste.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
         paste.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 pasteKey();
             }
         });
-        this.approve.setOnClickListener(new View.OnClickListener() {
+        approve = Ds.button(this, "موافقة", Ds.BTN_FILLED);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
+        ap.setMarginStart(Theme.dp(this, Theme.SP2));
+        approve.setLayoutParams(ap);
+        approve.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 checkAndApprove();
             }
         });
-        this.fresh.setOnClickListener(new View.OnClickListener() {
+        keyRow.addView(paste);
+        keyRow.addView(approve);
+
+        fresh = Ds.button(this, "كود جديد", Ds.BTN_OUTLINED);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        fp.setMargins(0, Theme.dp(this, Theme.SP4), 0, 0);
+        fresh.setLayoutParams(fp);
+        fresh.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View view) {
+            public void onClick(View v) {
                 makeCode();
             }
         });
+        body.addView(fresh);
     }
 
     @Override
@@ -159,7 +195,7 @@ public class PairActivity extends Activity {
     }
 
     private void makeCode() {
-        this.fresh.setEnabled(false);
+        fresh.setEnabled(false);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -185,45 +221,51 @@ public class PairActivity extends Activity {
     }
 
     private void render() {
+        linkedCard.removeAllViews();
         if (Pair.linked(this)) {
-            this.msgView.setText("");
-            this.codeView.setText("مربوط");
-            this.codeView.setTextColor(Ui.GREEN);
-            this.countdown.setText("");
-            this.hint.setText(Pair.keyMode(this)
-                    ? "مربوط بمفتاح إنست (بصمة " + Pair.keyFp(this) + ")"
-                    : "مربوط بالكود (بصمة الجهاز " + Pair.keyFp(this) + ")");
-            this.copy.setVisibility(View.GONE);
-            this.approve.setEnabled(false);
-            this.keyInput.setEnabled(false);
-            this.fresh.setText("فتح أجهزتك");
-            this.fresh.setOnClickListener(new View.OnClickListener() {
+            body.setVisibility(View.GONE);
+            LinearLayout head = Ds.row(this);
+            TextView chip = Ds.chip(this, "مربوط", "ok");
+            head.addView(Ds.subtitle(this, "الجهاز مربوط"), new LinearLayout.LayoutParams(0, -2, 1f));
+            head.addView(chip);
+            linkedCard.addView(head);
+            TextView line = Ds.body(this, Pair.keyMode(this)
+                    ? "بمفتاح إنست · بصمة " + Pair.keyFp(this)
+                    : "بالكود · بصمة " + Pair.keyFp(this));
+            line.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP3));
+            linkedCard.addView(line);
+            TextView go = Ds.button(this, "فتح أجهزتك", Ds.BTN_TONAL);
+            go.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            go.setOnClickListener(new View.OnClickListener() {
                 @Override
-                public void onClick(View view) {
+                public void onClick(View v) {
                     Safe.open(PairActivity.this, new Intent(PairActivity.this, DevicesActivity.class));
                     finish();
                 }
             });
+            linkedCard.addView(go);
             return;
         }
-        this.msgView.setText(Pair.msg(this));
-        this.codeView.setTextColor(Ui.ACCENT);
+        linkedCard.setVisibility(View.GONE);
+        body.setVisibility(View.VISIBLE);
+        messageView.setText(Pair.msg(this));
         String code = Pair.code(this);
         if (code.isEmpty()) {
-            this.codeView.setText("------");
-            this.hint.setText("اضغط «كود جديد» لعمل كود ربط.");
-            this.countdown.setText("");
+            codeView.setText("------");
+            hint.setText("اضغط «كود جديد» لعمل كود ربط.");
+            countdown.setText("");
             return;
         }
-        this.codeView.setText(code);
+        codeView.setText(code);
         long left = Pair.codeAt(this) + Pair.TTL - System.currentTimeMillis();
         if (left <= 0) {
-            this.countdown.setText("الكود خلص — اعمل كود جديد");
-            this.countdown.setTextColor(Ui.RED);
+            countdown.setText("الكود خلص — اعمل كود جديد");
+            countdown.setTextColor(Theme.DANGER);
         } else {
-            this.countdown.setText("باقي " + (left / 60000) + ":" + String.format("%02d", (left / 1000) % 60));
-            this.countdown.setTextColor(Ui.MUTED);
+            countdown.setText("باقي " + (left / 60000) + ":" + String.format("%02d", (left / 1000) % 60));
+            countdown.setTextColor(left < 60000 ? Theme.WARN : Theme.INK3);
         }
+        hint.setText("لو الرسالة مش ظاهرة، ابعت: اربط " + code);
     }
 
     private void copyMessage() {
@@ -243,7 +285,6 @@ public class PairActivity extends Activity {
         showTextDialog("النسخ التلقائي مش شغال على الجهاز", text, error);
     }
 
-    /** بيرجع null لو النسخ نجح، أو نص الخطأ. */
     private String writeClipboard(String text) {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -268,28 +309,28 @@ public class PairActivity extends Activity {
     }
 
     private void showTextDialog(String title, final String text, String detail) {
-        TextView body = Ui.tv(this, text, 13, Ui.TXT, false);
+        TextView body = Ds.text(this, text, Theme.META, Theme.INK, false);
         body.setTextIsSelectable(true);
-        body.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        body.setPadding(Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP2),
+                Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP2));
         ScrollView box = new ScrollView(this);
         box.addView(body);
         String msg = "الرسالة كاملة تحت، حددها بإيدك أو ابعتها بالمشاركة.";
         if (detail != null && !detail.isEmpty()) {
             msg = msg + "\n\n(" + detail + ")";
         }
-        TextView note = Ui.tv(this, msg, 12, Ui.MUTED, false);
+        TextView note = Ds.text(this, msg, Theme.MICRO, Theme.INK3, false);
         note.setTextIsSelectable(true);
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(1);
-        wrap.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 4));
+        LinearLayout wrap = Ds.column(this);
+        wrap.setPadding(Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP3), Theme.dp(this, Theme.SP3), 0);
         wrap.addView(note);
-        wrap.addView(box, new LinearLayout.LayoutParams(-1, Ui.dp(this, 220)));
+        wrap.addView(box, new LinearLayout.LayoutParams(-1, Theme.dp(this, 220)));
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setView(wrap)
                 .setPositiveButton("مشاركة", new DialogInterface.OnClickListener() {
                     @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
+                    public void onClick(DialogInterface d, int i) {
                         shareText(text);
                     }
                 })
@@ -305,7 +346,7 @@ public class PairActivity extends Activity {
             startActivity(Intent.createChooser(send, "ابعت الرسالة"));
         } catch (Throwable e) {
             SessLog.add(this, "مشاركة فشلت: " + e);
-            Toast.makeText(this, "تعذر فتح المشاركة", Toast.LENGTH_SHORT).show();
+            Safe.toast(this, "تعذر فتح المشاركة");
         }
     }
 
@@ -322,14 +363,13 @@ public class PairActivity extends Activity {
             SessLog.add(this, "واتساب مباشر فشل: " + e);
         }
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://wa.me/?text=" + URLEncoder.encode(text, "UTF-8")));
-            startActivity(intent);
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://wa.me/?text=" + URLEncoder.encode(text, "UTF-8"))));
             return;
         } catch (Throwable e) {
             SessLog.add(this, "واتساب لينك فشل: " + e);
         }
-        Toast.makeText(this, "مفيش واتساب، اختار تطبيق من المشاركة", Toast.LENGTH_SHORT).show();
+        Safe.toast(this, "مفيش واتساب، اختار تطبيق من المشاركة");
         shareText(text);
     }
 
@@ -338,18 +378,18 @@ public class PairActivity extends Activity {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData clip = cm.getPrimaryClip();
             if (clip == null || clip.getItemCount() == 0) {
-                Toast.makeText(this, "الكليبورد فاضي", Toast.LENGTH_SHORT).show();
+                Safe.toast(this, "الكليبورد فاضي");
                 return;
             }
             CharSequence text = clip.getItemAt(0).coerceToText(this);
-            this.keyInput.setText(text == null ? "" : text.toString());
+            keyInput.setText(text == null ? "" : text.toString());
         } catch (Exception e) {
-            Toast.makeText(this, "تعذر القراءة من الكليبورد", Toast.LENGTH_SHORT).show();
+            Safe.toast(this, "تعذر القراءة من الكليبورد");
         }
     }
 
     private void checkAndApprove() {
-        final String raw = this.keyInput.getText() == null ? "" : this.keyInput.getText().toString().trim();
+        final String raw = keyInput.getText() == null ? "" : keyInput.getText().toString().trim();
         if (raw.isEmpty()) {
             if (Pair.pairToken(this).length() < 64) {
                 Toast.makeText(this, "اضغط «كود جديد» الأول عشان يتولّد رمز الربط", Toast.LENGTH_LONG).show();
@@ -358,7 +398,7 @@ public class PairActivity extends Activity {
             confirmByCode();
             return;
         }
-        this.approve.setEnabled(false);
+        approve.setEnabled(false);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -393,7 +433,7 @@ public class PairActivity extends Activity {
                     .setMessage("هيتربط الجهاز بالرمز اللي في الرسالة. صاحب الرمز هو اللي يقدر يبعت أوامر، والنتايج بتترجع له مشفّرة. مفيش حد تاني يقدر يتحكم في الجهاز.")
                     .setPositiveButton("موافقة", new DialogInterface.OnClickListener() {
                         @Override
-                        public void onClick(DialogInterface dialogInterface, int i) {
+                        public void onClick(DialogInterface d, int i) {
                             doAccept("");
                         }
                     })
@@ -408,25 +448,25 @@ public class PairActivity extends Activity {
 
     private void confirm(final String fingerprint, final String raw) {
         try {
-        new AlertDialog.Builder(this)
-                .setTitle("تأكيد الربط")
-                .setMessage("بصمة المفتاح: " + fingerprint
-                        + "\n\nقارنها بالبصمة اللي إنست قالها. لو مختلفة، ارفض. لو مطابقة، وافق وده معناه إن الجهاز هيستقبل أوامر من صاحب المفتاح ده بس.")
-                .setPositiveButton("موافقة", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
-                        doAccept(raw);
-                    }
-                })
-                .setNegativeButton("رفض", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialogInterface, int i) {
-                        approve.setEnabled(true);
-                        Toast.makeText(PairActivity.this, "مفيش حاجة اتغيرت", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setCancelable(false)
-                .show();
+            new AlertDialog.Builder(this)
+                    .setTitle("تأكيد الربط")
+                    .setMessage("بصمة المفتاح: " + fingerprint
+                            + "\n\nقارنها بالبصمة اللي إنست قالها. لو مختلفة، ارفض. لو مطابقة، وافق وده معناه إن الجهاز هيستقبل أوامر من صاحب المفتاح ده بس.")
+                    .setPositiveButton("موافقة", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int i) {
+                            doAccept(raw);
+                        }
+                    })
+                    .setNegativeButton("رفض", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int i) {
+                            approve.setEnabled(true);
+                            Safe.toast(PairActivity.this, "مفيش حاجة اتغيرت");
+                        }
+                    })
+                    .setCancelable(false)
+                    .show();
         } catch (Throwable e) {
             approve.setEnabled(true);
             SessLog.add(this, "نافذة تأكيد الربط فشلت: " + e);
@@ -451,11 +491,8 @@ public class PairActivity extends Activity {
                     @Override
                     public void run() {
                         approve.setEnabled(true);
-                        if (message == null) {
-                            Toast.makeText(PairActivity.this, "تم الربط", Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(PairActivity.this, "تعذر الربط: " + message, Toast.LENGTH_LONG).show();
-                        }
+                        Toast.makeText(PairActivity.this,
+                                message == null ? "تم الربط" : "تعذر الربط: " + message, Toast.LENGTH_LONG).show();
                         render();
                     }
                 });
