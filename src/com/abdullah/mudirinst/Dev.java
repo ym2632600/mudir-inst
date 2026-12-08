@@ -43,6 +43,17 @@ final class Dev {
         }
     }
 
+    /** اسم الجهاز اللي بيظهر في قائمة أجهزتك، بيتحدد من الإعدادات. */
+    static String name(Context context) {
+        String n = context.getSharedPreferences(PREFS, 0).getString("name", "");
+        return n == null || n.trim().isEmpty() ? android.os.Build.MODEL : n.trim();
+    }
+
+    static void setName(Context context, String value) {
+        context.getSharedPreferences(PREFS, 0).edit()
+                .putString("name", value == null ? "" : value.trim()).apply();
+    }
+
     static String id(Context context) {
         return context.getSharedPreferences(PREFS, 0).getString("id", "");
     }

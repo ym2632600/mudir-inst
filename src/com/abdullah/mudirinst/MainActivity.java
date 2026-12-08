@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -1108,6 +1109,35 @@ public class MainActivity extends Activity {
             }
         });
         dev.addView(go);
+        dev.addView(Ds.divider(this));
+        LinearLayout nameRow = Ds.row(this);
+        nameRow.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+        nameRow.setMinimumHeight(Theme.dp(this, 56));
+        nameRow.addView(Ds.text(this, "اسم الجهاز", Theme.BODY, Theme.INK, false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        nameRow.addView(Ds.text(this, Dev.name(this), Theme.META, Theme.ACCENT, true));
+        nameRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final EditText input = Ds.field(MainActivity.this, "اسم الجهاز");
+                input.setText(Dev.name(MainActivity.this));
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("اسم الجهاز")
+                        .setView(input)
+                        .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int which) {
+                                Dev.setName(MainActivity.this, input.getText().toString());
+                                Audit.add(MainActivity.this, "dev", "device", "المستخدم",
+                                        "اسم الجهاز: " + Dev.name(MainActivity.this));
+                                selectTab(TAB_SETTINGS);
+                            }
+                        })
+                        .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                        .show();
+            }
+        });
+        dev.addView(nameRow);
         page.addView(dev);
 
         page.addView(Ds.section(this, "الباكند", ""));

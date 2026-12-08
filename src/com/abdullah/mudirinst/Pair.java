@@ -381,6 +381,7 @@ final class Pair {
             dev.put("deviceId", Dev.id(context));
             dev.put("pub", Dev.pub());
             dev.put("model", Build.MODEL);
+            dev.put("name", Dev.name(context));
             dev.put("app", app);
             dev.put("lastSeen", System.currentTimeMillis());
             if (!context.getSharedPreferences(Dev.PREFS, 0).contains("devCreated")) {
@@ -391,7 +392,8 @@ final class Pair {
             String fp = keyFp(context);
             if (!fp.isEmpty()) {
                 Net.patch(context, "/owners/" + fp + "/devices/" + devUid,
-                        "{\"lastSeen\":" + System.currentTimeMillis() + ",\"app\":" + JSONObject.quote(app) + "}");
+                        "{\"lastSeen\":" + System.currentTimeMillis() + ",\"app\":" + JSONObject.quote(app)
+                                + ",\"name\":" + JSONObject.quote(Dev.name(context)) + "}");
             }
         } catch (Exception ignored) {
         }
