@@ -58,7 +58,7 @@ final class Theme {
     // ===== أنصاف الأقطار =====
     static final int R_CARD = 24;
     static final int R_ROW = 18;
-    static final int R_BTN = 24;
+    static final int R_BTN = 16;
     static final int R_SHEET = 28;
     static final int R_CHIP = 10;
 

@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -126,7 +127,7 @@ public class MainActivity extends Activity {
                     navBar.setLayoutParams(lp);
                 }
                 // المحتوى بيقف قبل الكبسولة: ارتفاعها + هامشها + إنست النظام، فمفيش حاجة تحتها
-                content.setPadding(0, top, 0, Theme.dp(MainActivity.this, 64 + Theme.SP3) + bottom);
+                content.setPadding(0, top, 0, Theme.dp(MainActivity.this, 64 + Theme.SP3 + Theme.SP4) + bottom);
                 return insets;
             }
         });
@@ -141,15 +142,15 @@ public class MainActivity extends Activity {
         LinearLayout bar = Ds.row(this);
         bar.setBackground(Ds.glass(this, Theme.R_SHEET, true));
         bar.setElevation(Theme.dp(this, 8));
-        bar.setPadding(Theme.dp(this, 6), Theme.dp(this, 6),
-                Theme.dp(this, 6), Theme.dp(this, 6));
+        bar.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
+                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
         View top = new View(this);
         top.setBackgroundColor(Theme.OUTLINE_SOFT);
         for (int i = 0; i < TAB_LABELS.length; i++) {
             final int index = i;
             LinearLayout item = Ds.column(this);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(Theme.dp(this, 52));
+            item.setMinimumHeight(Theme.dp(this, 48));
             item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(0x00000000, Theme.R_ROW, this)));
             item.setClickable(true);
             item.setContentDescription(TAB_LABELS[i]);
@@ -180,7 +181,7 @@ public class MainActivity extends Activity {
             icon.setImageDrawable(Icons.of(this, TAB_ICONS[i], active ? Theme.ACCENT : Theme.INK3, 22));
             label.setTextColor(active ? Theme.INK : Theme.INK3);
             item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(
-                    active ? 0x1FFFC24B : 0x00000000, Theme.R_ROW, this)));
+                    active ? 0x1FFFC24B : 0x00000000, 14, this)));
         }
     }
 
@@ -243,12 +244,6 @@ public class MainActivity extends Activity {
         ScrollView s = scroller();
         LinearLayout page = page();
         s.addView(page);
-
-        TextView brand = Ds.text(this, "MUDIR", Theme.MICRO, Theme.ACCENT, true);
-        brand.setLetterSpacing(0.22f);
-        brand.setTextDirection(View.TEXT_DIRECTION_LTR);
-        brand.setGravity(Gravity.START);
-        page.addView(brand);
 
         statusText = Ds.text(this, "…", Theme.HEADLINE, Theme.INK, true);
         statusText.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, 2));
@@ -313,7 +308,7 @@ public class MainActivity extends Activity {
         hero.addView(Ds.divider(this));
         LinearLayout kill = Ds.row(this);
         kill.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
-        kill.addView(Ds.text(this, "إيقاف فوري", Theme.SUBTITLE, Theme.DANGER, true),
+        kill.addView(Ds.text(this, "إيقاف فوري", Theme.SUBTITLE, Theme.INK, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
         TextView killGo = Ds.button(this, "نفّذ", Ds.BTN_DANGER);
         killGo.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
@@ -325,35 +320,44 @@ public class MainActivity extends Activity {
         });
         kill.addView(killGo);
         hero.addView(kill);
-        page.addView(hero);
-
+        hero.addView(Ds.divider(this));
+        LinearLayout syncRow = Ds.row(this);
+        syncRow.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3),
+                Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
         syncLine = Ds.text(this, "", Theme.META, Theme.INK3, false);
-        syncLine.setPadding(Theme.dp(this, 2), Theme.dp(this, 2), 0, 0);
-        page.addView(syncLine);
+        syncLine.setSingleLine(true);
+        syncRow.addView(syncLine, new LinearLayout.LayoutParams(0, -2, 1f));
+        hero.addView(syncRow);
+        page.addView(hero);
 
         page.addView(Ds.section(this, "تقرير سريع", "من غير ما تستنى أمر"));
         LinearLayout quick = Ds.card(this);
         quick.addView(Ds.body(this, "بنجمع التقرير على الجهاز دلوقتي، ونعرضه هنا وفي سجل التدقيق."));
-        LinearLayout qrow = Ds.row(this);
-        qrow.setPadding(0, Theme.dp(this, Theme.SP3), 0, 0);
-        final String[][] qk = {{"battery", "البطارية"}, {"storage", "المساحة"}, {"memory", "الذاكرة"}, {"wifi", "الواي فاي"}};
-        for (int i = 0; i < qk.length; i++) {
-            final String qtype = qk[i][0];
-            TextView b = Ds.button(this, qk[i][1], Ds.BTN_TONAL);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
-            if (i > 0) {
-                lp.setMargins(Theme.dp(this, Theme.SP2), 0, 0, 0);
-            }
-            b.setLayoutParams(lp);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    quickReport(qtype);
+        // شبكة 2×2: أربع أزرار في صف واحد بتخلي «الواي فاي» أطول من عرض الزر فالنص بيلف جوه الكلمة
+        final String[][] qk = {{"battery", "البطارية"}, {"storage", "المساحة"},
+                {"memory", "الذاكرة"}, {"wifi", "الواي فاي"}};
+        for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
+            LinearLayout qrow = Ds.row(this);
+            qrow.setPadding(0, rowIndex == 0 ? Theme.dp(this, Theme.SP3) : Theme.dp(this, Theme.SP2), 0, 0);
+            for (int col = 0; col < 2; col++) {
+                final String qtype = qk[rowIndex * 2 + col][0];
+                TextView b = Ds.button(this, qk[rowIndex * 2 + col][1], Ds.BTN_TONAL);
+                b.setPadding(Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP2), 0);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f);
+                if (col > 0) {
+                    lp.setMargins(Theme.dp(this, Theme.SP2), 0, 0, 0);
                 }
-            });
-            qrow.addView(b);
+                b.setLayoutParams(lp);
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        quickReport(qtype);
+                    }
+                });
+                qrow.addView(b);
+            }
+            quick.addView(qrow);
         }
-        quick.addView(qrow);
         page.addView(quick);
 
         page.addView(Ds.section(this, "ملخص اليوم", ""));
@@ -602,7 +606,7 @@ public class MainActivity extends Activity {
         LinearLayout actions = Ds.row(this);
         actions.setPadding(Theme.dp(this, 12), 0, Theme.dp(this, 12), Theme.dp(this, Theme.SP2));
         TextView reveal = Ds.button(this, "إظهار", Ds.BTN_TEXT);
-        reveal.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 48), 1f));
+        reveal.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
         final boolean[] shown = {false};
         reveal.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1205,7 +1209,7 @@ public class MainActivity extends Activity {
         if (!crash.isEmpty()) {
             LinearLayout c = Ds.card(this);
             c.setBackground(Ds.shape(Ds.blend(Theme.DANGER, Theme.S1, 0.10f), Theme.R_CARD, Ds.blend(Theme.DANGER, Theme.S1, 0.35f), this));
-            c.addView(Ds.text(this, "آخر خطأ على الجهاز", Theme.SUBTITLE, Theme.DANGER, true));
+            c.addView(Ds.text(this, "آخر خطأ على الجهاز", Theme.SUBTITLE, Theme.INK, true));
             TextView t = Ds.text(this, crash, Theme.META, Theme.INK2, false);
             t.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP3));
             c.addView(t);
@@ -1311,7 +1315,11 @@ public class MainActivity extends Activity {
         nameRow.setMinimumHeight(Theme.dp(this, 56));
         nameRow.addView(Ds.text(this, "اسم الجهاز", Theme.BODY, Theme.INK, false),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        nameRow.addView(Ds.text(this, Dev.name(this), Theme.META, Theme.ACCENT, true));
+        TextView nameValue = Ds.text(this, Dev.name(this), Theme.BODY, Theme.INK2, true);
+        nameValue.setSingleLine(true);
+        nameValue.setEllipsize(TextUtils.TruncateAt.END);
+        nameValue.setTextDirection(View.TEXT_DIRECTION_LTR);
+        nameRow.addView(nameValue);
         nameRow.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1471,22 +1479,23 @@ public class MainActivity extends Activity {
             boolean linked = Pair.linked(this);
             boolean enabled = Tasks.enabled(this);
             boolean connected = WatcherService.connected;
+            statusText.setTextColor(Theme.INK);
             if (!linked) {
                 statusText.setText("الجهاز مش مربوط");
-                statusText.setTextColor(Theme.INK);
                 statusSub.setText("اربطه بحسابك عشان يستقبل المهام");
+                statusSub.setTextColor(Theme.INK3);
             } else if (!enabled) {
                 statusText.setText("الاستماع متوقف");
-                statusText.setTextColor(Theme.WARN);
                 statusSub.setText("مفيش أوامر بتوصل دلوقتي");
+                statusSub.setTextColor(Theme.WARN);
             } else if (connected) {
                 statusText.setText("متصل ويستقبل المهام");
-                statusText.setTextColor(Theme.OK);
                 statusSub.setText("كل أمر بيوصلك هنا قبل التنفيذ");
+                statusSub.setTextColor(Theme.OK);
             } else {
                 statusText.setText("جاري الاتصال…");
-                statusText.setTextColor(Theme.WARN);
                 statusSub.setText("لو فضل كده، اتأكد من النت");
+                statusSub.setTextColor(Theme.WARN);
             }
             if (listenToggle != null) {
                 listenToggle.setEnabled(linked);

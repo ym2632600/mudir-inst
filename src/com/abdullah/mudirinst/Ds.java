@@ -10,6 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.text.TextUtils;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -200,7 +201,7 @@ final class Ds {
             l.addView(m);
         }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(Theme.dp(c, 2), Theme.dp(c, Theme.SP5), Theme.dp(c, 2), Theme.dp(c, Theme.SP3));
+        p.setMargins(Theme.dp(c, 2), Theme.dp(c, Theme.SP4), Theme.dp(c, 2), Theme.dp(c, Theme.SP2));
         l.setLayoutParams(p);
         return l;
     }
@@ -259,7 +260,9 @@ final class Ds {
         b.setClickable(true);
         b.setFocusable(true);
         b.setMinHeight(Theme.dp(c, 48));
-        b.setMinWidth(Theme.dp(c, 48));
+        b.setMinWidth(Theme.dp(c, 72));
+        b.setSingleLine(true);
+        b.setEllipsize(TextUtils.TruncateAt.END);
         b.setGravity(Gravity.CENTER);
         b.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(c, 48)));
         return b;
@@ -485,7 +488,7 @@ final class Ds {
             float pad = Theme.dp(getContext(), 4);
             float d = h - pad * 2;
             float x = pad + (w - d - pad * 2) * progress;
-            thumb.setColor(progress > 0.5f ? Theme.ON_ACCENT : Theme.INK2);
+            thumb.setColor(progress > 0.5f ? 0xFFF7F8FA : Theme.INK2);
             canvas.drawCircle(x + d / 2f, h / 2f, d / 2f, thumb);
         }
     }
