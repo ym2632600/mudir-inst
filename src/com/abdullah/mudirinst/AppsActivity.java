@@ -183,7 +183,13 @@ public class AppsActivity extends Activity {
             listBox.addView(Ds.empty(this, "shield", "مفيش نتايج",
                     "جرّب كلمة تانية، أو غيّر الفلتر.", null, null));
         }
-        countLine.setText(shown + " تطبيق معروض · " + allowedCount + " مسموح");
+        int blockedCount = 0;
+        for (String b : blocked) {
+            if (b != null) {
+                blockedCount++;
+            }
+        }
+        countLine.setText(shown + " معروض · " + allowedCount + " مسموح · " + blockedCount + " محمي");
         styleChip(chipAll, filter == F_ALL);
         styleChip(chipAllowed, filter == F_ALLOWED);
         styleChip(chipProtected, filter == F_PROTECTED);
