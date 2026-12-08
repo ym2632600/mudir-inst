@@ -463,6 +463,9 @@ final class Ds {
         l.addView(head);
         final Bar bar = new Bar(c);
         bar.setProgress(total == 0 ? 0 : done / (float) total);
+        if (total > 0 && done >= total) {
+            bar.setColor(Theme.OK);
+        }
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Theme.dp(c, 6));
         bp.setMargins(0, Theme.dp(c, Theme.SP2), 0, 0);
         l.addView(bar, bp);
@@ -476,7 +479,7 @@ final class Ds {
 
         Bar(Context c) {
             super(c);
-            bg.setColor(Theme.S2);
+            bg.setColor(Theme.OUTLINE_SOFT);
             fg.setColor(Theme.ACCENT);
         }
 
@@ -485,12 +488,20 @@ final class Ds {
             invalidate();
         }
 
+        void setColor(int color) {
+            fg.setColor(color);
+            invalidate();
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             float r = getHeight() / 2f;
             canvas.drawRoundRect(new RectF(0, 0, getWidth(), getHeight()), r, r, bg);
             if (p > 0) {
-                canvas.drawRoundRect(new RectF(0, 0, getWidth() * p, getHeight()), r, r, fg);
+                float w = getWidth() * p;
+                boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+                float left = rtl ? getWidth() - w : 0f;
+                canvas.drawRoundRect(new RectF(left, 0, left + w, getHeight()), r, r, fg);
             }
         }
     }
@@ -514,7 +525,7 @@ final class Ds {
 
         void setProgress(float v) {
             p = Math.max(0f, Math.min(1f, v));
-            arc.setColor(p < 0.25f ? Theme.DANGER : Theme.WARN);
+            arc.setColor(p < 0.25f ? Theme.DANGER : (p < 0.5f ? Theme.WARN : Theme.ACCENT));
             invalidate();
         }
 
