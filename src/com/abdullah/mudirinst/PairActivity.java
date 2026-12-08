@@ -33,6 +33,7 @@ public class PairActivity extends Activity {
     private TextView fresh;
     private TextView approve;
     private EditText keyInput;
+    private boolean masked;
     private LinearLayout body;
     private LinearLayout linkedCard;
 
@@ -140,6 +141,29 @@ public class PairActivity extends Activity {
         keyInput.setGravity(Gravity.TOP | Gravity.LEFT);
         keyInput.setTextDirection(View.TEXT_DIRECTION_LTR);
         keyCard.addView(keyInput, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout maskRow = Ds.row(this);
+        maskRow.setGravity(Gravity.END);
+        final TextView mask = Ds.chip(this, "إخفاء المفتاح", "muted");
+        maskRow.addView(mask);
+        LinearLayout.LayoutParams mrp = new LinearLayout.LayoutParams(-1, -2);
+        mrp.setMargins(0, Theme.dp(this, Theme.SP2), 0, 0);
+        keyCard.addView(maskRow, mrp);
+        mask.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                masked = !masked;
+                if (masked) {
+                    keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                    keyInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+                    mask.setText("إظهار المفتاح");
+                } else {
+                    keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+                    keyInput.setGravity(Gravity.TOP | Gravity.LEFT);
+                    mask.setText("إخفاء المفتاح");
+                }
+            }
+        });
 
         LinearLayout keyRow = Ds.row(this);
         LinearLayout.LayoutParams kr = new LinearLayout.LayoutParams(-1, -2);
