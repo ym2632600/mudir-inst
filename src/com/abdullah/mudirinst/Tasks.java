@@ -114,6 +114,7 @@ final class Tasks {
             if ("ui_plan".equals(type) || "app_test".equals(type)) {
                 result = UiPlan.run(context, params);
             } else if ("install_app".equals(type)) {
+                context.getSharedPreferences("p", 0).edit().putString("installTask", id).apply();
                 result = Install.run(context, params);
             } else if (Mutation.isMutation(type)) {
                 result = Mutation.run(context, type, params);

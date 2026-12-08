@@ -1379,6 +1379,14 @@ public class MainActivity extends Activity {
             }
         });
         chk.addView(chkGo);
+        chk.addView(Ds.divider(this));
+        chk.addView(Ds.listRow(this, null, "الأوامر المدعومة",
+                "كل نوع بيفهمه التطبيق، مقسّم بنوع الأثر", null, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Safe.open(MainActivity.this, new Intent(MainActivity.this, CommandsActivity.class));
+                    }
+                }));
         page.addView(chk);
 
         approvalSection(page);
@@ -1389,7 +1397,7 @@ public class MainActivity extends Activity {
         page.addView(Ds.section(this, "عن التطبيق", ""));
         LinearLayout about = Ds.cardWithRows(this);
         page.addView(about);
-        about.addView(Ds.listRow(this, null, "الإصدار", "2.2.0 · 41", null, null));
+        about.addView(Ds.listRow(this, null, "الإصدار", Pair.appVersion(this), null, null));
         about.addView(Ds.divider(this));
         about.addView(Ds.listRow(this, null, "الحزمة", "com.abdullah.mudirinst", null, null));
         about.addView(Ds.divider(this));

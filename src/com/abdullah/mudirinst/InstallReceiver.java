@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 
+import org.json.JSONObject;
+
 /** نتيجة جلسة التثبيت: بيفتح شاشة التأكيد لو النظام طلبها، ويسجل النتيجة النهائية. */
 public class InstallReceiver extends BroadcastReceiver {
     @Override
@@ -33,5 +35,34 @@ public class InstallReceiver extends BroadcastReceiver {
         }
         Audit.add(context, "install", "install_app", "النظام", text);
         SessLog.add(context, text);
+        final String taskId = context.getSharedPreferences("p", 0).getString("installTask", "");
+        if (taskId.isEmpty()) {
+            return;
+        }
+        final Context app = context.getApplicationContext();
+        final boolean ok = status == PackageInstaller.STATUS_SUCCESS;
+        final int code = status;
+        final String note = message;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("installed", ok);
+                    o.put("status", code);
+                    if (note != null) {
+                        o.put("message", note);
+                    }
+                    try {
+                        Tasks.setEnc(taskId, o);
+                        Tasks.set(taskId, "status", ok ? "\"done\"" : "\"error\"");
+                    } catch (Exception net) {
+                        Outbox.put(app, taskId, o);
+                    }
+                    app.getSharedPreferences("p", 0).edit().remove("installTask").apply();
+                } catch (Exception ignored) {
+                }
+            }
+        }).start();
     }
 }
