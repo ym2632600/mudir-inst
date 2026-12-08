@@ -61,7 +61,7 @@ public class ConfirmActivity extends Activity {
         LinearLayout card = Ds.card(this);
         Ds.setMargins(card, 0, Theme.SP4, 0, 0, this);
         ScrollView scroll = new ScrollView(this);
-        detail = Ds.text(this, "جاري تحميل التفاصيل…", Theme.BODY + 1f, Theme.INK2, false);
+        detail = Ds.text(this, "جاري تحميل التفاصيل…", Theme.SUBTITLE, Theme.INK2, false);
         detail.setTextIsSelectable(true);
         scroll.addView(detail);
         card.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));

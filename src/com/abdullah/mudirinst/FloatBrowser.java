@@ -205,7 +205,7 @@ public class FloatBrowser implements Sess.Host {
         TextView textView = new TextView(applicationContext);
         this.title = textView;
         textView.setText("مدير inst");
-        this.title.setTextColor(-855049);
+        this.title.setTextColor(Theme.INK);
         this.title.setTextSize(13.0f);
         this.title.setTypeface(createFromAsset);
         this.title.setSingleLine(true);
@@ -241,13 +241,13 @@ public class FloatBrowser implements Sess.Host {
         linearLayout4.setPadding(dp(10), dp(4), dp(10), dp(4));
         LinearLayout linearLayout5 = new LinearLayout(applicationContext);
         linearLayout5.setOrientation(1);
-        TextView txt = txt("", 11, -6643531, false);
+        TextView txt = txt("", (int) Theme.MICRO, Theme.INK3, false);
         this.urlView = txt;
         txt.setSingleLine(true);
         this.urlView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         this.urlView.setLayoutDirection(0);
-        this.timerView = txt("لا توجد جلسة", 11, -12330568, false);
-        TextView txt2 = txt("بانتظار الأوامر...", 11, -855049, false);
+        this.timerView = txt("لا توجد جلسة", (int) Theme.MICRO, Theme.ACCENT, false);
+        TextView txt2 = txt("بانتظار الأوامر...", (int) Theme.MICRO, Theme.INK, false);
         this.logView = txt2;
         txt2.setSingleLine(true);
         linearLayout5.addView(this.logView);
@@ -273,12 +273,12 @@ public class FloatBrowser implements Sess.Host {
         });
         Button button2 = new Button(applicationContext);
         button2.setText("حفظ الدخول");
-        button2.setTextColor(-15987177);
+        button2.setTextColor(Theme.ON_ACCENT);
         button2.setTextSize(12.0f);
         button2.setTypeface(createFromAsset);
         button2.setAllCaps(false);
         GradientDrawable gradientDrawable2 = new GradientDrawable();
-        gradientDrawable2.setColor(-12330568);
+        gradientDrawable2.setColor(Theme.ACCENT);
         gradientDrawable2.setCornerRadius(dp(10));
         button2.setBackground(gradientDrawable2);
         button2.setPadding(dp(6), 0, dp(6), 0);
@@ -290,7 +290,7 @@ public class FloatBrowser implements Sess.Host {
         });
         Button button3 = new Button(applicationContext);
         button3.setText("☆");
-        button3.setTextColor(-855049);
+        button3.setTextColor(Theme.INK);
         button3.setTextSize(14.0f);
         button3.setTypeface(createFromAsset);
         button3.setAllCaps(false);
@@ -307,7 +307,7 @@ public class FloatBrowser implements Sess.Host {
         linearLayout4.addView(button3, layoutParams);
         Button button4 = new Button(applicationContext);
         button4.setText("العلامات");
-        button4.setTextColor(-855049);
+        button4.setTextColor(Theme.INK);
         button4.setTextSize(12.0f);
         button4.setTypeface(createFromAsset);
         button4.setAllCaps(false);
@@ -330,7 +330,7 @@ public class FloatBrowser implements Sess.Host {
         ProgressBar progressBar = new ProgressBar(applicationContext, null, android.R.attr.progressBarStyleHorizontal);
         this.progress = progressBar;
         progressBar.setMax(100);
-        this.progress.setProgressTintList(ColorStateList.valueOf(-12330568));
+        this.progress.setProgressTintList(ColorStateList.valueOf(Theme.ACCENT));
         this.content.addView(this.progress, new LinearLayout.LayoutParams(-1, dp(3)));
         this.web = new WebView(applicationContext);
         CookieManager.getInstance().setAcceptCookie(true);
@@ -396,7 +396,7 @@ public class FloatBrowser implements Sess.Host {
         imageView.setImageResource(R.drawable.ic_grip);
         this.grip.setPadding(dp(14), dp(14), dp(14), dp(14));
         GradientDrawable gradientDrawable3 = new GradientDrawable();
-        gradientDrawable3.setColor(-871097552);
+        gradientDrawable3.setColor(0xCC222834);
         gradientDrawable3.setCornerRadii(new float[]{dp(8), dp(8), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
         this.grip.setBackground(gradientDrawable3);
         this.grip.setAlpha(0.55f);
@@ -678,7 +678,7 @@ public class FloatBrowser implements Sess.Host {
         int dp = dp(8);
         linearLayout.setPadding(dp, dp, dp, dp);
         if (list.isEmpty()) {
-            linearLayout.addView(txt("لا توجد علامات بعد. اضغط ☆ لحفظ الصفحة الحالية.", 13, -6643531, false));
+            linearLayout.addView(txt("لا توجد علامات بعد. اضغط ☆ لحفظ الصفحة الحالية.", 13, Theme.INK3, false));
         }
         final AlertDialog create = new AlertDialog.Builder(this.ctx).setTitle("العلامات المرجعية").setView(linearLayout).setNegativeButton("إغلاق", (DialogInterface.OnClickListener) null).create();
         for (final BookmarkStore.Bm bm : list) {
@@ -686,7 +686,7 @@ public class FloatBrowser implements Sess.Host {
             linearLayout2.setOrientation(0);
             linearLayout2.setGravity(16);
             linearLayout2.setPadding(0, dp(6), 0, dp(6));
-            TextView txt = txt(bm.title + "\n" + bm.url, 12, -855049, false);
+            TextView txt = txt(bm.title + "\n" + bm.url, 12, Theme.INK, false);
             txt.setMaxLines(2);
             txt.setEllipsize(TextUtils.TruncateAt.END);
             linearLayout2.addView(txt, new LinearLayout.LayoutParams(0, -2, 1.0f));

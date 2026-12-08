@@ -116,14 +116,14 @@ public final class AppBubble {
         this.root.setLayoutDirection(1);
         this.root.setPadding(dp(12), dp(6), dp(6), dp(6));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(-266592464);
+        gradientDrawable.setColor(0xF0222834);
         gradientDrawable.setCornerRadius(dp(22));
         gradientDrawable.setStroke(dp(1), 989855743);
         this.root.setBackground(gradientDrawable);
         this.root.setElevation(dp(10));
         TextView textView = new TextView(applicationContext);
         this.info = textView;
-        textView.setTextColor(-855049);
+        textView.setTextColor(Theme.INK);
         this.info.setTextSize(12.0f);
         this.info.setTypeface(createFromAsset);
         this.root.addView(this.info, new LinearLayout.LayoutParams(-2, -2));
