@@ -43,6 +43,43 @@ public class AppsActivity extends Activity {
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        try {
+            buildScreen();
+        } catch (Throwable screenError) {
+            SessLog.add(this, "شاشة التطبيقات فشلت: " + screenError);
+            Crash.note(this, screenError);
+            showFailure(screenError);
+        }
+    }
+
+    /** لو الشاشة نفسها فشلت، نعرض السبب بدل ما التطبيق يقفل. */
+    private void showFailure(Throwable error) {
+        try {
+            ScrollView s = new ScrollView(this);
+            s.setBackgroundColor(Theme.BG);
+            s.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            LinearLayout box = Ds.column(this);
+            int pad = Theme.dp(this, Theme.SP5);
+            box.setPadding(pad, Theme.dp(this, Theme.SP4), pad, Theme.dp(this, Theme.SP6));
+            TextView back = Ds.button(this, "رجوع", Ds.BTN_TEXT);
+            back.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+            back.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    finish();
+                }
+            });
+            box.addView(back);
+            box.addView(Ds.headline(this, "إضافة التطبيقات"));
+            box.addView(Ds.empty(this, "shield", "تعذر فتح قائمة التطبيقات",
+                    String.valueOf(error), null, null));
+            s.addView(box);
+            setContentView(s);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void buildScreen() {
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
 
@@ -108,18 +145,8 @@ public class AppsActivity extends Activity {
             }
         });
 
-        try {
-            load();
-            render();
-        } catch (Throwable loadError) {
-            SessLog.add(this, "شاشة التطبيقات: " + loadError);
-            try {
-                listBox.removeAllViews();
-                listBox.addView(Ds.empty(this, "shield", "تعذر فتح قائمة التطبيقات",
-                        String.valueOf(loadError), null, null));
-            } catch (Throwable ignored) {
-            }
-        }
+        load();
+        render();
         setContentView(scroll);
     }
 
@@ -139,9 +166,15 @@ public class AppsActivity extends Activity {
     }
 
     private void load() {
+        SessLog.add(this, "قائمة التطبيقات: بدء التحميل");
         PackageManager pm = getPackageManager();
         List<ResolveInfo> apps = pm.queryIntentActivities(
                 new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
+        if (apps == null) {
+            SessLog.add(this, "قائمة التطبيقات: رجعت فاضية من النظام");
+            apps = new ArrayList<>();
+        }
+        SessLog.add(this, "قائمة التطبيقات: " + apps.size() + " تطبيق");
         List<String[]> rows = new ArrayList<>();
         for (ResolveInfo ri : apps) {
             if (ri == null || ri.activityInfo == null || ri.activityInfo.packageName == null) {

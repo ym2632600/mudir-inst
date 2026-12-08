@@ -65,6 +65,22 @@ final class Crash {
         }
     }
 
+    /** يسجّل خطأ اتلقط في try/catch بنفس صيغة الخطأ غير الملتقط، عشان يتشخص ويتحفظ زي الباقي. */
+    static void note(Context context, Throwable error) {
+        try {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            error.printStackTrace(new java.io.PrintWriter(sw));
+            String text = "caught  SDK " + android.os.Build.VERSION.SDK_INT + "\n" + sw.toString();
+            if (text.length() > 4000) {
+                text = text.substring(0, 4000);
+            }
+            FileOutputStream out = new FileOutputStream(new File(context.getFilesDir(), FILE));
+            out.write(text.getBytes("UTF-8"));
+            out.close();
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** نص الخطأ كامل (لحد 4000 حرف) للرفع التشخيصي. */
     static String full(Context context) {
         try {
