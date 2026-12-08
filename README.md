@@ -34,6 +34,20 @@ bash build.sh
 
 المخرجات: `out/mudir-inst.apk` موقّع وجاهز للتثبيت.
 
+### بناء من GitHub Actions
+
+`.github/workflows/build-apk.yml` بيبني `out/mudir-inst-debug.apk` (موقّع debug) وبيرفعه كـartifact
+اسمه `mudir-inst-debug` على كل دفع للفروع `main` و `master` و `redesign`، وكذلك من زر التشغيل اليدوي.
+محتاج JDK 17 و build-tools 34 و platform 34، والوركفلو بينزّلهم بنفسه.
+
+التوقيع: افتراضيًا المفتاح بيتولّد جديد كل تشغيلة، فالتثبيت فوق نسخة قديمة من CI بيطلب شيل التطبيق الأول.
+لو عايز نسخ تتثبت فوق بعضها، ضيف سيكرتين في المستودع:
+
+- `DEBUG_KEYSTORE_B64`: ملف keystore مشفّر بـbase64
+- `DEBUG_KEYSTORE_PASS`: كلمة سر المفتاح
+
+ساعتها كل بناء بيوقّع بنفس المفتاح.
+
 ## الإصدارات
 
 | الإصدار | versionCode | أهم التغييرات |

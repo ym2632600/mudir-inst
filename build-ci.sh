@@ -18,11 +18,23 @@ cd out && cp base.apk unsigned.apk && (cd ../build/dex && zip -q ../../out/unsig
 $BT/zipalign -f 4 out/unsigned.apk out/aligned.apk
 
 KS=build/debug.keystore
-keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
-  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
-$BT/apksigner sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-  --ks-key-alias androiddebugkey --out out/mudir-inst-debug.apk out/aligned.apk
+KS_PASS=${DEBUG_KEYSTORE_PASS:-android}
+KS_ALIAS=${DEBUG_KEYSTORE_ALIAS:-androiddebugkey}
+if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+  # مفتاح ثابت من سيكرت المستودع: كل بناء بيوقّع بنفس المفتاح، فالنسخة الجديدة بتتثبت فوق القديمة.
+  printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$KS"
+  echo "signing with repository keystore"
+else
+  # مفتاح جديد كل تشغيلة: التثبيت فوق نسخة قديمة من CI محتاج تشيل التطبيق الأول.
+  keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
+    -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+  KS_PASS=android
+  KS_ALIAS=androiddebugkey
+  echo "signing with a per-run keystore"
+fi
+$BT/apksigner sign --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+  --ks-key-alias "$KS_ALIAS" --out out/mudir-inst-debug.apk out/aligned.apk
 $BT/apksigner verify --print-certs out/mudir-inst-debug.apk | head -3
 $BT/aapt2 dump badging out/mudir-inst-debug.apk | head -2
 ls -la out/mudir-inst-debug.apk
