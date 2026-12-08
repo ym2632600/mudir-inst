@@ -268,6 +268,29 @@ public class PairActivity extends Activity {
                 }
             });
             linkedCard.addView(go);
+            String token = Pair.pairToken(this);
+            if (!token.isEmpty()) {
+                TextView tokLabel = Ds.micro(this, "رمز الربط");
+                tokLabel.setLetterSpacing(0.12f);
+                tokLabel.setPadding(0, Theme.dp(this, Theme.SP4), 0, 0);
+                linkedCard.addView(tokLabel);
+                TextView tok = Ds.text(this, "MRCODE-" + token, Theme.META, Theme.INK2, false);
+                tok.setTextIsSelectable(true);
+                tok.setTextDirection(View.TEXT_DIRECTION_LTR);
+                linkedCard.addView(tok);
+                TextView copyAll = Ds.button(this, "نسخ رسالة الربط", Ds.BTN_TEXT);
+                copyAll.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+                copyAll.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        copyFullMessage();
+                    }
+                });
+                linkedCard.addView(copyAll);
+                TextView note = Ds.text(this, "الرسالة فيها الرمز اللي بيخلّي إنست يبعت أوامر للجهاز. ابعتها مرة واحدة وخلاص.", Theme.META, Theme.INK3, false);
+                note.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+                linkedCard.addView(note);
+            }
             return;
         }
         linkedCard.setVisibility(View.GONE);
@@ -290,6 +313,19 @@ public class PairActivity extends Activity {
             countdown.setTextColor(left < 60000 ? Theme.WARN : Theme.INK3);
         }
         hint.setText("لو الرسالة مش ظاهرة، ابعت: اربط " + code);
+    }
+
+    /** نسخ الرسالة وهي مربوط: الرمز هو اللي بيخلّي الأوامر توصل، فمينفعش يختفي بعد الربط. */
+    private void copyFullMessage() {
+        final String text = Pair.msg(this);
+        final String error = writeClipboard(text);
+        if (error == null) {
+            Toast.makeText(this, "اتنسخت الرسالة كاملة (" + text.length() + " حرف)", Toast.LENGTH_SHORT).show();
+            SessLog.add(this, "نسخ رسالة الربط بعد الربط: تم");
+            return;
+        }
+        SessLog.add(this, "نسخ رسالة الربط فشل: " + error);
+        showTextDialog("النسخ التلقائي مش شغال على الجهاز", text, error);
     }
 
     private void copyMessage() {
