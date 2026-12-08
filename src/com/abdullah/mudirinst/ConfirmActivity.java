@@ -72,7 +72,7 @@ public class ConfirmActivity extends Activity {
         root.addView(note);
 
         LinearLayout actions = Ds.row(this);
-        TextView cancel = Ds.button(this, "إلغاء", Ds.BTN_TONAL);
+        TextView cancel = Ds.button(this, "إلغاء", Ds.BTN_OUTLINED);
         cancel.setLayoutParams(new LinearLayout.LayoutParams(0, Theme.dp(this, 52), 1f));
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override

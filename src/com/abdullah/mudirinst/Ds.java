@@ -294,6 +294,7 @@ final class Ds {
             l.setOnClickListener(onClick);
             l.setClickable(true);
         }
+        l.setContentDescription(subtitle == null || subtitle.isEmpty() ? title : title + "، " + subtitle);
         return l;
     }
 

@@ -570,6 +570,7 @@ public class MainActivity extends Activity {
         cw.setPadding(0, Theme.dp(this, 4), 0, Theme.dp(this, Theme.SP3));
         cookies.addView(cw);
         TextView clear = Ds.button(this, "مسح جلسات المتصفح", Ds.BTN_OUTLINED);
+        clear.setTextColor(Theme.DANGER);
         clear.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
         clear.setOnClickListener(new View.OnClickListener() {
             @Override
