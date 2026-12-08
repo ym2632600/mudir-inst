@@ -610,6 +610,11 @@ public class UiService extends AccessibilityService {
         if (uiService == null) {
             throw new IllegalStateException("accessibility_not_enabled");
         }
+        if (!Policy.canControl(uiService, UiSess.pkg)
+                && (str.equals("ui_tap") || str.equals("ui_type") || str.equals("ui_scroll")
+                || str.equals("ui_act"))) {
+            throw new IllegalStateException("app_read_only: التطبيق مسموح للقراءة بس، افتح له التحكم من تبويب الوصول");
+        }
         str.hashCode();
         char c = 65535;
         switch (str.hashCode()) {

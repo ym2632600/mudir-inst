@@ -1,0 +1,260 @@
+package com.abdullah.mudirinst;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * إضافة التطبيقات: قائمة كاملة قابلة للبحث، اختيار متعدد بضغطة، ومستوى صلاحية لكل تطبيق.
+ *
+ * <p>الحالات الثلاث: مسموح بتحكم كامل، مسموح للقراءة بس، ومحمي مش بيتفتح أبدًا.
+ */
+public class AppsActivity extends Activity {
+    private static final int F_ALL = 0;
+    private static final int F_ALLOWED = 1;
+    private static final int F_PROTECTED = 2;
+
+    private final List<String> labels = new ArrayList<>();
+    private final List<String> pkgs = new ArrayList<>();
+    private final List<String> blocked = new ArrayList<>();
+
+    private LinearLayout listBox;
+    private TextView countLine;
+    private EditText search;
+    private TextView chipAll;
+    private TextView chipAllowed;
+    private TextView chipProtected;
+    private int filter = F_ALL;
+
+    @Override
+    protected void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        getWindow().setStatusBarColor(Theme.BG);
+        getWindow().setNavigationBarColor(Theme.BG);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Theme.BG);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root = Ds.column(this);
+        int pad = Theme.dp(this, Theme.SP5);
+        root.setPadding(pad, Theme.dp(this, Theme.SP4), pad, Theme.dp(this, Theme.SP6));
+        scroll.addView(root);
+
+        LinearLayout bar = Ds.row(this);
+        TextView back = Ds.button(this, "رجوع", Ds.BTN_TEXT);
+        back.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        bar.addView(back);
+        root.addView(bar);
+
+        root.addView(Ds.headline(this, "إضافة التطبيقات"));
+        TextView sub = Ds.body(this, "اختار التطبيقات اللي إنست يقدر يشتغل عليها. الضغط على التطبيق بيضيفه أو بيشيله، والضغط على حالته بيغيّر مستوى الصلاحية.");
+        sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP4));
+        root.addView(sub);
+
+        search = Ds.field(this, "دوّر باسم التطبيق أو الباكدج");
+        root.addView(search);
+
+        LinearLayout chips = Ds.row(this);
+        chips.setPadding(0, Theme.dp(this, Theme.SP3), 0, 0);
+        chipAll = chip("الكل");
+        chipAllowed = chip("المسموح");
+        chipProtected = chip("المحمي");
+        chips.addView(chipAll);
+        chips.addView(Ds.hSpacer(this, Theme.SP2));
+        chips.addView(chipAllowed);
+        chips.addView(Ds.hSpacer(this, Theme.SP2));
+        chips.addView(chipProtected);
+        root.addView(chips);
+
+        countLine = Ds.meta(this, "");
+        countLine.setPadding(0, Theme.dp(this, Theme.SP3), 0, Theme.dp(this, Theme.SP2));
+        root.addView(countLine);
+
+        listBox = Ds.column(this);
+        root.addView(listBox);
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable e) {
+                render();
+            }
+        });
+
+        load();
+        render();
+        setContentView(scroll);
+    }
+
+    private TextView chip(String label) {
+        final int which = label.equals("المسموح") ? F_ALLOWED : (label.equals("المحمي") ? F_PROTECTED : F_ALL);
+        final TextView t = Ds.button(this, label, Ds.BTN_OUTLINED);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Theme.dp(this, 40));
+        t.setLayoutParams(lp);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                filter = which;
+                render();
+            }
+        });
+        return t;
+    }
+
+    private void load() {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> apps = pm.queryIntentActivities(
+                new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
+        List<String[]> rows = new ArrayList<>();
+        for (ResolveInfo ri : apps) {
+            String pkg = ri.activityInfo.packageName;
+            String label;
+            try {
+                label = String.valueOf(ri.loadLabel(pm));
+            } catch (Exception e) {
+                label = pkg;
+            }
+            rows.add(new String[]{label, pkg});
+        }
+        Collections.sort(rows, new Comparator<String[]>() {
+            @Override
+            public int compare(String[] a, String[] b) {
+                return a[0].compareToIgnoreCase(b[0]);
+            }
+        });
+        for (String[] r : rows) {
+            labels.add(r[0]);
+            pkgs.add(r[1]);
+            blocked.add(Policy.blockedReason(r[1]));
+        }
+    }
+
+    private void render() {
+        listBox.removeAllViews();
+        String q = search == null ? "" : search.getText().toString().trim().toLowerCase();
+        int shown = 0;
+        int allowedCount = Policy.allowed(this).size();
+        for (int i = 0; i < pkgs.size(); i++) {
+            String pkg = pkgs.get(i);
+            String label = labels.get(i);
+            boolean isBlocked = blocked.get(i) != null;
+            boolean isAllowed = !isBlocked && Policy.allowed(this).contains(pkg);
+            if (filter == F_ALLOWED && !isAllowed) {
+                continue;
+            }
+            if (filter == F_PROTECTED && !isBlocked) {
+                continue;
+            }
+            if (!q.isEmpty() && !label.toLowerCase().contains(q) && !pkg.toLowerCase().contains(q)) {
+                continue;
+            }
+            listBox.addView(row(label, pkg, isBlocked, isAllowed));
+            listBox.addView(Ds.divider(this));
+            shown++;
+        }
+        if (shown == 0) {
+            listBox.addView(Ds.empty(this, "shield", "مفيش نتايج",
+                    "جرّب كلمة تانية، أو غيّر الفلتر.", null, null));
+        }
+        countLine.setText(shown + " تطبيق معروض · " + allowedCount + " مسموح");
+        styleChip(chipAll, filter == F_ALL);
+        styleChip(chipAllowed, filter == F_ALLOWED);
+        styleChip(chipProtected, filter == F_PROTECTED);
+    }
+
+    private void styleChip(TextView t, boolean on) {
+        if (t == null) {
+            return;
+        }
+        t.setTextColor(on ? Theme.ON_ACCENT : Theme.INK2);
+        t.setBackground(Ds.shape(on ? Theme.ACCENT : Theme.S1, Theme.R_CHIP, Theme.OUTLINE, this));
+    }
+
+    private View row(final String label, final String pkg, final boolean isBlocked, final boolean isAllowed) {
+        LinearLayout r = Ds.row(this);
+        r.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP2));
+        r.setMinimumHeight(Theme.dp(this, 64));
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        LinearLayout texts = Ds.column(this);
+        texts.addView(Ds.text(this, label, Theme.BODY, Theme.INK, true));
+        texts.addView(Ds.text(this, pkg, Theme.META, Theme.INK3, false));
+        r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        final TextView state = Ds.text(this,
+                isBlocked ? "محمي" : (isAllowed ? (Policy.scope(this, pkg) == Policy.SCOPE_CONTROL ? "تحكم كامل" : "قراءة بس") : "إضافة"),
+                Theme.META, isBlocked ? Theme.INK3 : (isAllowed ? Theme.OK : Theme.ACCENT), true);
+        state.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
+                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
+        state.setMinWidth(Theme.dp(this, 96));
+        state.setGravity(android.view.Gravity.CENTER);
+        state.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (isBlocked) {
+                    Safe.toast(AppsActivity.this, "التطبيق ده محمي: بنوك أو دفع أو كلمات سر أو إعدادات.");
+                    return;
+                }
+                if (!Policy.allowed(AppsActivity.this).contains(pkg)) {
+                    Policy.add(AppsActivity.this, pkg);
+                    Policy.setScope(AppsActivity.this, pkg, Policy.SCOPE_READ);
+                } else if (Policy.scope(AppsActivity.this, pkg) == Policy.SCOPE_READ) {
+                    Policy.setScope(AppsActivity.this, pkg, Policy.SCOPE_CONTROL);
+                } else {
+                    Policy.setScope(AppsActivity.this, pkg, Policy.SCOPE_READ);
+                }
+                Audit.add(AppsActivity.this, pkg, "app_scope", "المستخدم",
+                        "المستوى: " + Policy.scopeLabel(AppsActivity.this, pkg));
+                render();
+            }
+        });
+        r.addView(state);
+
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (isBlocked) {
+                    Safe.toast(AppsActivity.this, "التطبيق ده محمي ومش بيتفتح أبدًا.");
+                    return;
+                }
+                if (Policy.allowed(AppsActivity.this).contains(pkg)) {
+                    Policy.remove(AppsActivity.this, pkg);
+                    Audit.add(AppsActivity.this, pkg, "app_scope", "المستخدم", "اتشال من القائمة");
+                } else {
+                    Policy.add(AppsActivity.this, pkg);
+                    Policy.setScope(AppsActivity.this, pkg, Policy.SCOPE_READ);
+                    Audit.add(AppsActivity.this, pkg, "app_scope", "المستخدم", "اتضاف للقائمة");
+                }
+                render();
+            }
+        });
+        return r;
+    }
+}

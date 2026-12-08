@@ -58,6 +58,29 @@ final class Policy {
         return true;
     }
 
+    static final int SCOPE_READ = 0;
+    static final int SCOPE_CONTROL = 1;
+
+    /** مستوى الصلاحية لكل تطبيق مسموح: قراءة بس، أو قراءة وتحكم. */
+    static int scope(Context context, String str) {
+        // التطبيقات اللي كانت مسموحة قبل التحديث بتفضل بتحكم كامل، والجديد بيبدأ قراءة بس.
+        return context.getSharedPreferences("allow", 0).getInt("sc_" + str, SCOPE_CONTROL);
+    }
+
+    static void setScope(Context context, String str, int scope) {
+        context.getSharedPreferences("allow", 0).edit().putInt("sc_" + str, scope).apply();
+    }
+
+    static String scopeLabel(Context context, String str) {
+        return scope(context, str) == SCOPE_CONTROL ? "تحكم كامل" : "قراءة بس";
+    }
+
+    /** التحكم (ضغط/كتابة/تمرير) محتاج مستوى تحكم، والقراءة مسموحة بأي مستوى. */
+    static boolean canControl(Context context, String str) {
+        return str != null && blockedReason(str) == null && allowed(context).contains(str)
+                && scope(context, str) == SCOPE_CONTROL;
+    }
+
     /* JADX INFO: Access modifiers changed from: package-private */
     public static void remove(Context context, String str) {
         Set<String> allowed = allowed(context);

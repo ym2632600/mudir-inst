@@ -67,6 +67,7 @@ final class Tasks {
                 set(id, "decidedAt", String.valueOf(System.currentTimeMillis()));
                 set(id, "status", "\"rejected\"");
                 SessLog.add(context, "رفضت أمر " + task.optString("type"));
+                Audit.add(context, id, task.optString("type"), "قرار", "مرفوض");
                 return "تم الرفض";
             }
             String type = task.optString("type");
@@ -85,6 +86,7 @@ final class Tasks {
             SessLog.add(context, type + " نجح");
             setEnc(id, result);
             set(id, "status", "\"done\"");
+            Audit.add(context, id, type, "قرار", "اتنفذ");
             return "تم التنفيذ";
         } catch (Exception e) {
             try {
@@ -94,6 +96,7 @@ final class Tasks {
                 set(id, "status", "\"error\"");
             } catch (Exception ignored) {
             }
+            Audit.add(context, id, "?", "قرار", "فشل: " + e.getMessage());
             return "فشل: " + e.getMessage();
         }
     }

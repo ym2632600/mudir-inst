@@ -168,6 +168,40 @@ public class WatcherService extends Service {
                             Tasks.set(next, "status", "\"pending\"");
                         } catch (Exception ignored) {
                         }
+                        int autoMode = Auto.mode(this, optString);
+                        if (autoMode == Auto.BLOCK) {
+                            try {
+                                Tasks.set(next, "status", "\"rejected\"");
+                            } catch (Exception ignored) {
+                            }
+                            Audit.add(this, next, optString, "ممنوع", "اترفض تلقائيًا حسب الإعداد");
+                            SessLog.add(this, "أمر " + optString + " اترفض: نوعه ممنوع في الإعدادات");
+                            continue;
+                        }
+                        if (!Auto.allow(this)) {
+                            try {
+                                Tasks.set(next, "status", "\"rejected\"");
+                            } catch (Exception ignored) {
+                            }
+                            Audit.add(this, next, optString, "حد الأوامر", "اترفض: تعدّينا الحد في الساعة");
+                            SessLog.add(this, "أمر " + optString + " اترفض: حد الأوامر في الساعة");
+                            continue;
+                        }
+                        if (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY) {
+                            final String autoId = next;
+                            final String autoType = optString;
+                            final boolean tell = autoMode == Auto.NOTIFY;
+                            new Thread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    String r = Tasks.decide(WatcherService.this, autoId, true);
+                                    if (tell) {
+                                        notifyDone(autoId, autoType, r);
+                                    }
+                                }
+                            }).start();
+                            continue;
+                        }
                         if (optString.equals("ui_plan")) {
                             notifyTask(next, optJSONObject);
                         } else if (optString.startsWith("ui_")) {
@@ -206,6 +240,21 @@ public class WatcherService extends Service {
                 }
             }
         } catch (Exception unused2) {
+        }
+    }
+
+    /** إشعار بنتيجة أمر اتنفذ أوتوماتيك، عشان المستخدم يعرف من غير ما يفتح التطبيق. */
+    private void notifyDone(String id, String type, String result) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NotificationManager.class);
+            Notification n = builder(this, CH_REQ)
+                    .setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle("إنست نفّذ: " + Collector.label(type))
+                    .setContentText(String.valueOf(result))
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(("done" + id).hashCode(), n);
+        } catch (Exception ignored) {
         }
     }
 

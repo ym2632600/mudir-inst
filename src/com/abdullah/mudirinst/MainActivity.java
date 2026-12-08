@@ -269,6 +269,21 @@ public class MainActivity extends Activity {
         });
         device.addView(open);
         hero.addView(device);
+        hero.addView(Ds.divider(this));
+        LinearLayout kill = Ds.row(this);
+        kill.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+        kill.addView(Ds.text(this, "إيقاف فوري", Theme.SUBTITLE, Theme.DANGER, true),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView killGo = Ds.button(this, "نفّذ", Ds.BTN_DANGER);
+        killGo.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+        killGo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                killSwitch();
+            }
+        });
+        kill.addView(killGo);
+        hero.addView(kill);
         page.addView(hero);
 
         syncLine = Ds.text(this, "", Theme.META, Theme.INK3, false);
@@ -283,6 +298,73 @@ public class MainActivity extends Activity {
         historyBox = Ds.column(this);
         page.addView(historyBox);
         return s;
+    }
+
+    /** يقفل كل حاجة دلوقتي: استقبال المهام، وأي جلسة تحكم أو متصفح شغالة. */
+    private void killSwitch() {
+        try {
+            Tasks.setEnabled(this, false);
+            WatcherService.stop(this);
+            UiSess.end("إيقاف فوري من المستخدم");
+            Sess.end("إيقاف فوري من المستخدم");
+            Audit.add(this, "kill", "kill", "المستخدم", "إيقاف فوري: الاستماع والجلسات اتقفلوا");
+            SessLog.add(this, "إيقاف فوري من المستخدم");
+            Safe.toast(this, "اتوقف كل حاجة. الاستقبال مقفول لحد ما تشغله.");
+        } catch (Throwable e) {
+            Safe.toast(this, "تعذر الإيقاف: " + e.getMessage());
+        }
+        refresh();
+    }
+
+    /** وضع الموافقة لكل نوع أمر، وحد الأوامر في الساعة. */
+    private void approvalSection(LinearLayout page) {
+        page.addView(Ds.section(this, "الموافقة والتحكم", ""));
+        LinearLayout card = Ds.cardWithRows(this);
+        for (int i = 0; i < Auto.CATS.length; i++) {
+            final String cat = Auto.CATS[i];
+            LinearLayout row = Ds.row(this);
+            row.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+            row.setMinimumHeight(Theme.dp(this, 56));
+            row.addView(Ds.text(this, Auto.CAT_LABELS[i], Theme.BODY, Theme.INK, false),
+                    new LinearLayout.LayoutParams(0, -2, 1f));
+            final TextView val = Ds.text(this, Auto.modeLabel(Auto.modeOf(this, cat)), Theme.META, Theme.ACCENT, true);
+            row.addView(val);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    int next = Auto.next(Auto.modeOf(MainActivity.this, cat));
+                    Auto.setMode(MainActivity.this, cat, next);
+                    val.setText(Auto.modeLabel(next));
+                }
+            });
+            card.addView(row);
+            card.addView(Ds.divider(this));
+        }
+        LinearLayout limit = Ds.row(this);
+        limit.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+        limit.setMinimumHeight(Theme.dp(this, 56));
+        limit.addView(Ds.text(this, "حد الأوامر في الساعة", Theme.BODY, Theme.INK, false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        final TextView limitVal = Ds.text(this, String.valueOf(Auto.perHour(this)), Theme.META, Theme.ACCENT, true);
+        limit.addView(limitVal);
+        limit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int n = Auto.perHour(MainActivity.this);
+                int next = n < 60 ? 60 : (n < 120 ? 120 : (n < 300 ? 300 : 30));
+                Auto.setPerHour(MainActivity.this, next);
+                limitVal.setText(String.valueOf(Auto.perHour(MainActivity.this)));
+            }
+        });
+        card.addView(limit);
+        page.addView(card);
+
+        TextView note = Ds.body(this, "اضغط على أي سطر يلف بين أربع حالات: اسألني، نفّذ وبلّغني، نفّذ على طول، ممنوع. الافتراضي إنه يسألك في كل حاجة، والقراءة بس هي اللي ممكن تخليها على طول.");
+        note.setPadding(Theme.dp(this, 2), Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP3));
+        page.addView(note);
+        TextView used = Ds.text(this, "استهلكت " + Auto.usedThisHour(this) + " من " + Auto.perHour(this) + " في الساعة الحالية", Theme.META, Theme.INK3, false);
+        used.setPadding(Theme.dp(this, 2), 0, 0, Theme.dp(this, Theme.SP5));
+        page.addView(used);
     }
 
     private void setListening(boolean on) {
@@ -489,7 +571,7 @@ public class MainActivity extends Activity {
         LinearLayout page = page();
         s.addView(page);
         page.addView(Ds.headline(this, "الوصول"));
-        TextView sub = Ds.body(this, "التطبيقات اللي إنست يقدر يفتحها، والدخول المحفوظ، وجلسات المتصفح. كل ده على الهاتف بس.");
+        TextView sub = Ds.body(this, "التطبيقات اللي إنست يقدر يفتحها ومستوى صلاحيته في كل واحد، والدخول المحفوظ، وجلسات المتصفح. كل ده على الهاتف بس.");
         sub.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, Theme.SP5));
         page.addView(sub);
 
@@ -525,7 +607,31 @@ public class MainActivity extends Activity {
                         selectTab(TAB_ACCESS);
                     }
                 });
-                allowCard.addView(Ds.listRow(this, "device", label, pkg, del, null));
+                final String appLabel = label;
+                String rowSub = pkg + " - " + Policy.scopeLabel(this, pkg);
+                LinearLayout appRow = Ds.listRow(this, "device", appLabel, rowSub, del, null);
+                appRow.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String[] options = {"قراءة بس", "تحكم كامل"};
+                        int cur = Policy.scope(MainActivity.this, pkg);
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(appLabel)
+                                .setSingleChoiceItems(options, cur, new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface d, int which) {
+                                        Policy.setScope(MainActivity.this, pkg, which);
+                                        Audit.add(MainActivity.this, pkg, "app_scope", "المستخدم",
+                                                "المستوى: " + Policy.scopeLabel(MainActivity.this, pkg));
+                                        d.dismiss();
+                                        selectTab(TAB_ACCESS);
+                                    }
+                                })
+                                .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                                .show();
+                    }
+                });
+                allowCard.addView(appRow);
                 allowCard.addView(Ds.divider(this));
             }
             TextView add = Ds.button(this, "إضافة تطبيق", Ds.BTN_TONAL);
@@ -586,6 +692,10 @@ public class MainActivity extends Activity {
     }
 
     private void pickApp() {
+        Safe.open(this, new Intent(this, AppsActivity.class));
+    }
+
+    private void pickAppLegacy() {
         PackageManager pm = getPackageManager();
         List<ResolveInfo> apps = pm.queryIntentActivities(
                 new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
@@ -649,6 +759,35 @@ public class MainActivity extends Activity {
             });
             c.addView(cl);
             page.addView(c);
+        }
+
+        List<String> audit = Audit.tail(this, 40);
+        page.addView(Ds.section(this, "سجل التدقيق", audit.isEmpty() ? "" : String.valueOf(Audit.readAll(this).size())));
+        LinearLayout acard = Ds.cardWithRows(this);
+        page.addView(acard);
+        if (audit.isEmpty()) {
+            acard.addView(Ds.empty(this, "shield", "مفيش أوامر لسه",
+                    "كل أمر بيوصل للجهاز بيتسجل هنا: نوعه، وإيه اللي اتحصل، ونتيجته.", null, null));
+        } else {
+            for (int i = 0; i < audit.size(); i++) {
+                TextView at = Ds.text(this, audit.get(i), Theme.META, Theme.INK2, false);
+                at.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+                acard.addView(at);
+                if (i < audit.size() - 1) {
+                    acard.addView(Ds.divider(this));
+                }
+            }
+            TextView acl = Ds.button(this, "مسح سجل التدقيق", Ds.BTN_TEXT);
+            acl.setTextColor(Theme.DANGER);
+            acl.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
+            acl.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Audit.clear(MainActivity.this);
+                    selectTab(TAB_LOG);
+                }
+            });
+            acard.addView(acl);
         }
 
         List<String> lines = SessLog.read(this);
@@ -757,6 +896,8 @@ public class MainActivity extends Activity {
         });
         br.addView(bshow);
         page.addView(br);
+
+        approvalSection(page);
 
         page.addView(Ds.section(this, "عن التطبيق", ""));
         LinearLayout about = Ds.cardWithRows(this);

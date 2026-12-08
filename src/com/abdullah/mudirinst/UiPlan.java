@@ -26,6 +26,9 @@ public final class UiPlan {
         if (!Policy.allowed(context).contains(optString)) {
             throw new IllegalArgumentException("not_in_allowlist: " + optString);
         }
+        if (!Policy.canControl(context, optString)) {
+            throw new IllegalArgumentException("app_read_only: " + optString);
+        }
         JSONArray optJSONArray = jSONObject.optJSONArray("steps");
         if (optJSONArray == null || optJSONArray.length() == 0) {
             throw new IllegalArgumentException("params.steps required");
