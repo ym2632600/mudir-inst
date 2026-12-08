@@ -166,6 +166,9 @@ public class CheckActivity extends Activity {
         add(out, "القواعد", true, rules == 0 ? "مفيش قواعد (مش خطأ)" : rules + " قاعدة مسجلة");
         int apps = Policy.allowed(c).size();
         add(out, "التطبيقات المسموحة", apps > 0, apps + " تطبيق مسموح");
+        add(out, "اسم الجهاز", true, Dev.name(c));
+        add(out, "توقيع الأوامر", true, "الوضع: " + Sign.modeLabel(Sign.mode(c)));
+        add(out, "إصدار التطبيق", true, Pair.appVersion(c));
         add(out, "المفتاح المشفّر", Pair.keyMode(c) || !Pair.linked(c),
                 Pair.keyMode(c) ? "النتايج بتتشفّر بمفتاح إنست" : "وضع الكود العادي");
         return out;

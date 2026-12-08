@@ -160,6 +160,16 @@ public class WatcherService extends Service {
         }
         try {
             JSONObject tasks = Api.tasks();
+            // نمسك بس الأوامر اللي لسه موجودة، عشان الذاكرة ما تكبرش مع الليل.
+            try {
+                Set<String> live = new HashSet<>();
+                Iterator<String> it = tasks.keys();
+                while (it.hasNext()) {
+                    live.add(it.next());
+                }
+                this.notified.retainAll(live);
+            } catch (Exception ignored) {
+            }
             long currentTimeMillis = System.currentTimeMillis();
             Iterator<String> keys = tasks.keys();
             while (keys.hasNext()) {

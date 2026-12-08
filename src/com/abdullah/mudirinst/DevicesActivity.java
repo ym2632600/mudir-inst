@@ -64,6 +64,56 @@ public class DevicesActivity extends Activity {
         head.addView(model);
         root.addView(head);
 
+        root.addView(Ds.section(this, "هوية الجهاز ده", ""));
+        LinearLayout ident = Ds.cardWithRows(this);
+        root.addView(ident);
+        ident.addView(identRow("اسم الجهاز", Dev.name(this), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final android.widget.EditText input = Ds.field(DevicesActivity.this, "اسم الجهاز");
+                input.setText(Dev.name(DevicesActivity.this));
+                new AlertDialog.Builder(DevicesActivity.this)
+                        .setTitle("اسم الجهاز")
+                        .setView(input)
+                        .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int which) {
+                                Dev.setName(DevicesActivity.this, input.getText().toString());
+                                Audit.add(DevicesActivity.this, "dev", "device", "المستخدم",
+                                        "اسم الجهاز: " + Dev.name(DevicesActivity.this));
+                                recreate();
+                            }
+                        })
+                        .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                        .show();
+            }
+        }));
+        ident.addView(Ds.divider(this));
+        String uidValue = "";
+        String fpValue = "";
+        try {
+            uidValue = Auth.uid(this);
+            fpValue = Pair.keyFp(this);
+        } catch (Exception ignored) {
+        }
+        final String uid = uidValue;
+        ident.addView(identRow("معرّف الجهاز", uid.isEmpty() ? "—" : uid, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                copyTo(uid);
+            }
+        }));
+        ident.addView(Ds.divider(this));
+        final String fp = fpValue;
+        ident.addView(identRow("بصمة الحساب", fp.isEmpty() ? "—" : fp, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                copyTo(fp);
+            }
+        }));
+        ident.addView(Ds.divider(this));
+        ident.addView(identRow("إصدار التطبيق", Pair.appVersion(this), null));
+
         root.addView(Ds.section(this, "الأجهزة المربوطة", ""));
         listBox = Ds.cardWithRows(this);
         root.addView(listBox);
@@ -200,6 +250,33 @@ public class DevicesActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private LinearLayout identRow(String label, String value, View.OnClickListener onClick) {
+        LinearLayout row = Ds.row(this);
+        row.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP2), Theme.dp(this, 18), Theme.dp(this, Theme.SP2));
+        row.setMinimumHeight(Theme.dp(this, 56));
+        row.addView(Ds.text(this, label, Theme.BODY, Theme.INK, false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView v = Ds.text(this, value, Theme.META, Theme.ACCENT, true);
+        v.setMaxLines(1);
+        row.addView(v);
+        if (onClick != null) {
+            row.setOnClickListener(onClick);
+        }
+        return row;
+    }
+
+    private void copyTo(String value) {
+        try {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && value != null && !value.isEmpty()) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("mudir", value));
+                Toast.makeText(this, "اتنسخ", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void confirmUnpair() {

@@ -291,6 +291,24 @@ public class MainActivity extends Activity {
         syncLine.setPadding(Theme.dp(this, 2), Theme.dp(this, 2), 0, 0);
         page.addView(syncLine);
 
+        page.addView(Ds.section(this, "ملخص اليوم", ""));
+        LinearLayout today = Ds.card(this);
+        String stamp = new java.text.SimpleDateFormat("d/M", java.util.Locale.US).format(new java.util.Date());
+        java.util.List<String> lines = Audit.readAll(this);
+        int count = 0;
+        String last = "—";
+        for (String line : lines) {
+            if (line.startsWith(stamp)) {
+                count++;
+                last = line;
+            }
+        }
+        today.addView(Ds.text(this, count == 0 ? "مفيش أوامر النهاردة" : count + " أمر النهاردة", Theme.SUBTITLE, Theme.INK, true));
+        TextView lastLine = Ds.text(this, count == 0 ? "أول أمر يوصلك هيبان هنا." : last, Theme.META, Theme.INK3, false);
+        lastLine.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+        today.addView(lastLine);
+        page.addView(today);
+
         page.addView(Ds.section(this, "بانتظار موافقتك", ""));
         pendingBox = Ds.column(this);
         page.addView(pendingBox);

@@ -399,7 +399,7 @@ final class Pair {
         }
     }
 
-    private static String appVersion(Context context) {
+    static String appVersion(Context context) {
         try {
             return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
         } catch (Exception e) {
