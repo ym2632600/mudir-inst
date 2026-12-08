@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  نسخة المتجر: نفس الكود، بصلاحيات مسموحة في Google Play، وtargetSdk 34.
+
+  اللي مشيلش هنا وموجود في نسخة الوصول الكامل:
+  - خدمة إمكانية الوصول (تحكم في الشاشة والضغط والكتابة)
+  - MANAGE_EXTERNAL_STORAGE وQUERY_ALL_PACKAGES
+  - SYSTEM_ALERT_WINDOW (المتصفح العائم)
+  - REQUEST_INSTALL_PACKAGES وPACKAGE_USAGE_STATS وWRITE_SETTINGS
+  - ACCESS_BACKGROUND_LOCATION وREQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+
+  يعني نسخة المتجر بتقرأ حالة الجهاز، بتستقبل أوامر القراءة، وبتنفّذ الجدولة
+  والقواعد المحلية، لكن مش بتتحكم في شاشة تطبيقات تانية ومش بتثبت تطبيقات.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:versionCode="46"
+    android:versionName="2.7.0-store"
+    package="com.abdullah.mudirinst">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+
+    <application
+        android:name="com.abdullah.mudirinst.App"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false">
+        <activity android:name="com.abdullah.mudirinst.MainActivity" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:theme="@android:style/Theme.Translucent.NoTitleBar" android:name="com.abdullah.mudirinst.BrowserActivity" android:exported="false" android:launchMode="singleTask" android:configChanges="screenSize|orientation|keyboardHidden"/>
+        <activity android:name="com.abdullah.mudirinst.ConfirmActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true"/>
+        <activity android:name="com.abdullah.mudirinst.PairActivity" android:exported="false"/>
+        <activity android:name="com.abdullah.mudirinst.DevicesActivity" android:exported="false"/>
+        <activity android:name="com.abdullah.mudirinst.BackendActivity" android:exported="false"/>
+        <activity android:name="com.abdullah.mudirinst.AppsActivity" android:exported="false"/>
+        <activity android:name="com.abdullah.mudirinst.CheckActivity" android:exported="false"/>
+        <receiver android:name="com.abdullah.mudirinst.ScheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.abdullah.mudirinst.SCHED"/>
+            </intent-filter>
+        </receiver>
+        <service android:name="com.abdullah.mudirinst.WatcherService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <receiver android:name="com.abdullah.mudirinst.ActionReceiver" android:exported="false"/>
+        <receiver android:name="com.abdullah.mudirinst.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
