@@ -7,6 +7,7 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         Crash.install(this);
+        Crash.upload(this);
         try {
             Api.init(this);
             SessLog.init(this);

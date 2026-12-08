@@ -108,8 +108,18 @@ public class AppsActivity extends Activity {
             }
         });
 
-        load();
-        render();
+        try {
+            load();
+            render();
+        } catch (Throwable loadError) {
+            SessLog.add(this, "شاشة التطبيقات: " + loadError);
+            try {
+                listBox.removeAllViews();
+                listBox.addView(Ds.empty(this, "shield", "تعذر فتح قائمة التطبيقات",
+                        String.valueOf(loadError), null, null));
+            } catch (Throwable ignored) {
+            }
+        }
         setContentView(scroll);
     }
 
@@ -134,11 +144,14 @@ public class AppsActivity extends Activity {
                 new Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
         List<String[]> rows = new ArrayList<>();
         for (ResolveInfo ri : apps) {
+            if (ri == null || ri.activityInfo == null || ri.activityInfo.packageName == null) {
+                continue;
+            }
             String pkg = ri.activityInfo.packageName;
             String label;
             try {
                 label = String.valueOf(ri.loadLabel(pm));
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 label = pkg;
             }
             rows.add(new String[]{label, pkg});
@@ -160,12 +173,13 @@ public class AppsActivity extends Activity {
         listBox.removeAllViews();
         String q = search == null ? "" : search.getText().toString().trim().toLowerCase();
         int shown = 0;
-        int allowedCount = Policy.allowed(this).size();
+        java.util.Set<String> allowedNow = Policy.allowed(this);
+        int allowedCount = allowedNow.size();
         for (int i = 0; i < pkgs.size(); i++) {
             String pkg = pkgs.get(i);
             String label = labels.get(i);
             boolean isBlocked = blocked.get(i) != null;
-            boolean isAllowed = !isBlocked && Policy.allowed(this).contains(pkg);
+            boolean isAllowed = !isBlocked && allowedNow.contains(pkg);
             if (filter == F_ALLOWED && !isAllowed) {
                 continue;
             }
@@ -175,9 +189,13 @@ public class AppsActivity extends Activity {
             if (!q.isEmpty() && !label.toLowerCase().contains(q) && !pkg.toLowerCase().contains(q)) {
                 continue;
             }
-            listBox.addView(row(label, pkg, isBlocked, isAllowed));
-            listBox.addView(Ds.divider(this));
-            shown++;
+            try {
+                listBox.addView(row(label, pkg, isBlocked, isAllowed));
+                listBox.addView(Ds.divider(this));
+                shown++;
+            } catch (Throwable rowError) {
+                SessLog.add(this, "صف تطبيق فشل: " + pkg + " " + rowError);
+            }
         }
         if (shown == 0) {
             listBox.addView(Ds.empty(this, "shield", "مفيش نتايج",

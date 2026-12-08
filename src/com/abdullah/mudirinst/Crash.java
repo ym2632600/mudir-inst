@@ -65,6 +65,65 @@ final class Crash {
         }
     }
 
+    /** نص الخطأ كامل (لحد 4000 حرف) للرفع التشخيصي. */
+    static String full(Context context) {
+        try {
+            File file = new File(context.getFilesDir(), FILE);
+            if (!file.exists()) {
+                return "";
+            }
+            FileInputStream in = new FileInputStream(file);
+            byte[] buffer = new byte[(int) file.length()];
+            int read = in.read(buffer);
+            in.close();
+            if (read <= 0) {
+                return "";
+            }
+            String text = new String(buffer, 0, read, "UTF-8");
+            return text.length() > 4000 ? text.substring(0, 4000) : text;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /** يرفع آخر خطأ للباكند مرة واحدة لكل خطأ جديد، عشان يتشخص من غير ما الجهاز يبقى في الإيد. */
+    static void upload(final Context context) {
+        try {
+            final String text = full(context);
+            if (text.isEmpty()) {
+                return;
+            }
+            final String uid = Auth.uid(context);
+            if (uid == null || uid.isEmpty()) {
+                return;
+            }
+            final String sig = Integer.toHexString(text.hashCode()) + "-" + text.length();
+            if (sig.equals(context.getSharedPreferences("crashup", 0).getString("sig", ""))) {
+                return;
+            }
+            final Context app = context.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("text", text);
+                        o.put("sig", sig);
+                        o.put("ts", System.currentTimeMillis());
+                        try {
+                            o.put("app", app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
+                        } catch (Throwable ignored) {
+                        }
+                        Net.put(app, "/res/" + uid + "/crash.json", o.toString());
+                        app.getSharedPreferences("crashup", 0).edit().putString("sig", sig).apply();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }).start();
+        } catch (Throwable ignored) {
+        }
+    }
+
     static void clear(Context context) {
         try {
             new File(context.getFilesDir(), FILE).delete();
