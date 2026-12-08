@@ -109,10 +109,6 @@ final class Crash {
             if (text.isEmpty()) {
                 return;
             }
-            final String uid = Auth.uid(context);
-            if (uid == null || uid.isEmpty()) {
-                return;
-            }
             final String sig = Integer.toHexString(text.hashCode()) + "-" + text.length();
             if (sig.equals(context.getSharedPreferences("crashup", 0).getString("sig", ""))) {
                 return;
@@ -122,6 +118,10 @@ final class Crash {
                 @Override
                 public void run() {
                     try {
+                        String uid = Auth.uid(app);
+                        if (uid == null || uid.isEmpty()) {
+                            return;
+                        }
                         org.json.JSONObject o = new org.json.JSONObject();
                         o.put("text", text);
                         o.put("sig", sig);
