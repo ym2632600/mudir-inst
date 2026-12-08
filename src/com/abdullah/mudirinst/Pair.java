@@ -401,7 +401,9 @@ final class Pair {
 
     static String appVersion(Context context) {
         try {
-            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            android.content.pm.PackageInfo info =
+                    context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            return info.versionName + " · " + info.versionCode;
         } catch (Exception e) {
             return "";
         }

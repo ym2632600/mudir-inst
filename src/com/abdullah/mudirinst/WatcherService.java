@@ -179,6 +179,32 @@ public class WatcherService extends Service {
             while (keys.hasNext()) {
                 final String next = keys.next();
                 final JSONObject optJSONObject = tasks.optJSONObject(next);
+                if (optJSONObject != null && Tasks.pending(optJSONObject)
+                        && currentTimeMillis > optJSONObject.optLong("expiresAt", 0L)) {
+                    // الأمر فات وقته وهو لسه بانتظار قرار: بنقفله بدل ما يفضل معلق للأبد.
+                    if (this.notified.add(next)) {
+                        try {
+                            Tasks.set(next, "status", "\"expired\"");
+                        } catch (Exception ignored) {
+                        }
+                        Audit.add(this, next, optJSONObject.optString("type"), "استلام", "انتهت المهلة قبل القرار");
+                    }
+                }
+                if (optJSONObject != null && Tasks.pending(optJSONObject)
+                        && currentTimeMillis <= optJSONObject.optLong("expiresAt", 0L)
+                        && !Collector.allowed(optJSONObject.optString("type"))) {
+                    // نوع مش موجود في التطبيق: بنقوله بصراحة بدل ما نتجاهله.
+                    String unknown = optJSONObject.optString("type");
+                    if (this.notified.add(next)) {
+                        try {
+                            Tasks.set(next, "status", "\"rejected\"");
+                            Tasks.set(next, "error", org.json.JSONObject.quote("نوع غير مدعوم: " + unknown));
+                        } catch (Exception ignored) {
+                        }
+                        Audit.add(this, next, unknown, "استلام", "اترفض: نوع الأمر مش مدعوم");
+                        SessLog.add(this, "أمر بنوع غير مدعوم اترفض: " + unknown);
+                    }
+                }
                 if (optJSONObject != null && Tasks.pending(optJSONObject) && currentTimeMillis <= optJSONObject.optLong("expiresAt", 0L) && Collector.allowed(optJSONObject.optString("type"))) {
                     String optString = optJSONObject.optString("type");
                     String sigBad = Sign.check(this, next, optString,
