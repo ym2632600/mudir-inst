@@ -8,6 +8,10 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     @Override // android.content.BroadcastReceiver
     public void onReceive(Context context, Intent intent) {
+        try {
+            Schedule.arm(context);
+        } catch (Exception ignored) {
+        }
         if (Tasks.enabled(context)) {
             try {
                 WatcherService.start(context);

@@ -367,6 +367,92 @@ public class MainActivity extends Activity {
         page.addView(used);
     }
 
+    /** الجدولة المحلية: أمر بيتنفذ كل فترة، وبيحترم وضع الموافقة بتاع نوعه. */
+    private void scheduleSection(LinearLayout page) {
+        page.addView(Ds.section(this, "الجدولة", ""));
+        LinearLayout card = Ds.cardWithRows(this);
+        page.addView(card);
+        org.json.JSONArray all = Schedule.all(this);
+        if (all.length() == 0) {
+            card.addView(Ds.empty(this, "clock", "مفيش جدولة",
+                    "تقدر تخلي التطبيق يبعت لك تقرير البطارية أو المساحة كل فترة، من غير ما تطلبه.",
+                    "إضافة جدولة", new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            addScheduleDialog();
+                        }
+                    }));
+            return;
+        }
+        for (int i = 0; i < all.length(); i++) {
+            final org.json.JSONObject o = all.optJSONObject(i);
+            if (o == null) {
+                continue;
+            }
+            final String id = o.optString("id");
+            String type = o.optString("type");
+            int every = o.optInt("every", 60);
+            String everyText = every >= 1440 ? "كل يوم" : (every >= 60 ? "كل " + (every / 60) + " ساعة" : "كل " + every + " دقيقة");
+            TextView del = Ds.button(this, "حذف", Ds.BTN_TEXT);
+            del.setTextColor(Theme.DANGER);
+            del.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+            del.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Schedule.remove(MainActivity.this, id);
+                    Audit.add(MainActivity.this, id, "sched", "المستخدم", "الجدولة اتشالت");
+                    selectTab(TAB_SETTINGS);
+                }
+            });
+            card.addView(Ds.listRow(this, "clock", Collector.label(type),
+                    everyText + " · " + Auto.modeLabel(Auto.mode(MainActivity.this, type)), del, null));
+            card.addView(Ds.divider(this));
+        }
+        TextView add = Ds.button(this, "إضافة جدولة", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        ap.setMargins(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+        add.setLayoutParams(ap);
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addScheduleDialog();
+            }
+        });
+        card.addView(add);
+    }
+
+    private void addScheduleDialog() {
+        final String[] types = {"battery", "wifi", "storage", "apps", "apps_storage", "perms_report", "big_files"};
+        final String[] labels = new String[types.length];
+        for (int i = 0; i < types.length; i++) {
+            labels[i] = Collector.label(types[i]);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("إيه اللي يتجدول؟")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        final String type = types[which];
+                        final int[] mins = {15, 60, 240, 1440};
+                        String[] opts = {"كل ربع ساعة", "كل ساعة", "كل 4 ساعات", "كل يوم"};
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("كل قد إيه؟")
+                                .setItems(opts, new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface d2, int j) {
+                                        Schedule.add(MainActivity.this, type, mins[j]);
+                                        Audit.add(MainActivity.this, "sched", type, "المستخدم",
+                                                "جدولة كل " + mins[j] + " دقيقة");
+                                        selectTab(TAB_SETTINGS);
+                                    }
+                                })
+                                .show();
+                    }
+                })
+                .setNegativeButton("إلغاء", (DialogInterface.OnClickListener) null)
+                .show();
+    }
+
     private void setListening(boolean on) {
         try {
             Tasks.setEnabled(this, on);
@@ -898,6 +984,7 @@ public class MainActivity extends Activity {
         page.addView(br);
 
         approvalSection(page);
+        scheduleSection(page);
 
         page.addView(Ds.section(this, "عن التطبيق", ""));
         LinearLayout about = Ds.cardWithRows(this);
