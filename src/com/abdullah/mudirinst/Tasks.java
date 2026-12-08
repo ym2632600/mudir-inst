@@ -32,6 +32,13 @@ final class Tasks {
     /** النتيجة بتتخزن مشفّرة بمفتاح إنست العام. */
     static void setEnc(String id, JSONObject payload) throws Exception {
         Context context = Api.ctx();
+        // كل نتيجة بتقول جاية من أنهي جهاز، عشان لما يبقى فيه أكتر من جهاز ما يحصلش لبس.
+        try {
+            if (payload != null && !payload.has("deviceName")) {
+                payload.put("deviceName", Dev.name(context));
+            }
+        } catch (Exception ignored) {
+        }
         if (Pair.keyMode(context)) {
             JSONObject env = Crypto.seal(Pair.ownerPub(context), payload.toString());
             env.put("m", "key");

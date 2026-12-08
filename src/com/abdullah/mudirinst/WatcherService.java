@@ -411,6 +411,7 @@ public class WatcherService extends Service {
         Notification.BigTextStyle bigTextStyle = new Notification.BigTextStyle();
         StringBuilder sb = new StringBuilder("إنست يطلب: ");
         sb.append(Collector.label(optString));
+        sb.append("\nالجهاز: ").append(Dev.name(this));
         sb.append(str2);
         sb.append(Browser.isBrowser(optString) ? "\nالموافقة تفتح جلسة متصفح مدتها 10 دقائق تظهر على الشاشة، ويمكنك إيقافها بأي وقت." : "ui_plan".equals(optString) ? "\nخطة من عدة خطوات: الموافقة تعرض شاشة بكل الخطوات بالترتيب، ولا يبدأ شيء قبل ضغطك تنفيذ." : Mutation.isMutation(optString) ? "\nمهمة تغيير: الموافقة تعرض شاشة تأكيد باسم الهدف بالضبط، ولا يحدث شيء قبل ضغطك تنفيذ." : "\nالمهمة للقراءة فقط وبتنتهي خلال دقيقة.");
         Notification.Builder addAction = contentText.setStyle(bigTextStyle.bigText(sb.toString())).setContentIntent(activity).setAutoCancel(true).setPriority(1).setDefaults(-1).addAction(new Notification.Action.Builder((Icon) null, "موافقة", approveIntent(str, optString)).build()).addAction(new Notification.Action.Builder((Icon) null, "رفض", act(str, false)).build());
