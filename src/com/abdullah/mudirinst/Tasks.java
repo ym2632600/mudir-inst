@@ -121,20 +121,27 @@ final class Tasks {
                 result = Collector.run(context, type, params);
             }
             SessLog.add(context, type + " نجح");
-            setEnc(id, result);
-            set(id, "status", "\"done\"");
-            Audit.add(context, id, type, "قرار", "اتنفذ");
-            return "تم التنفيذ";
+            try {
+                setEnc(id, result);
+                set(id, "status", "\"done\"");
+                Audit.add(context, id, type, "قرار", "اتنفذ");
+                return "تم التنفيذ";
+            } catch (Exception net) {
+                Outbox.put(context, id, result);
+                Audit.add(context, id, type, "قرار", "اتنفذ والنتيجة في الطابور: " + net.getMessage());
+                return "تم التنفيذ، والنتيجة هتتبعت لما الشبكة ترجع";
+            }
             } finally {
                 finished.set(true);
             }
         } catch (Exception e) {
+            JSONObject err = new JSONObject();
             try {
-                JSONObject err = new JSONObject();
                 err.put("error", String.valueOf(e.getMessage() == null ? e : e.getMessage()));
                 setEnc(id, err);
                 set(id, "status", "\"error\"");
-            } catch (Exception ignored) {
+            } catch (Exception net) {
+                Outbox.put(context, id, err);
             }
             Audit.add(context, id, "?", "قرار", "فشل: " + e.getMessage());
             return "فشل: " + e.getMessage();

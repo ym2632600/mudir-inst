@@ -258,6 +258,29 @@ public class MainActivity extends Activity {
         hero.addView(listen);
         hero.addView(Ds.divider(this));
 
+        if (!Power.exempt(this)) {
+            LinearLayout powerRow = Ds.row(this);
+            powerRow.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+            LinearLayout powerCol = Ds.column(this);
+            powerCol.addView(Ds.text(this, "النظام ممكن يوقف الخدمة", Theme.BODY, Theme.DANGER, true));
+            String oemHint = Power.oemHint();
+            powerCol.addView(Ds.text(this, oemHint.isEmpty()
+                    ? "التطبيق مش مستثنى من توفير الطاقة، فلما الشاشة تقفل ممكن يتوقف عن استقبال المهام"
+                    : "التطبيق مش مستثنى من توفير الطاقة · " + oemHint, Theme.META, Theme.INK3, false));
+            powerRow.addView(powerCol, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView allowPower = Ds.button(this, "اسمح", Ds.BTN_TONAL);
+            allowPower.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+            allowPower.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Power.ask(MainActivity.this);
+                }
+            });
+            powerRow.addView(allowPower);
+            hero.addView(powerRow);
+            hero.addView(Ds.divider(this));
+        }
+
         LinearLayout device = Ds.row(this);
         device.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
         deviceLine = Ds.text(this, "", Theme.BODY, Theme.INK2, false);

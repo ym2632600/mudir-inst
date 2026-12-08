@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +13,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -69,6 +71,18 @@ public class CheckActivity extends Activity {
         });
         root.addView(again);
 
+        TextView power = Ds.button(this, "إعدادات الطاقة", Ds.BTN_OUTLINED);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        pp.setMargins(0, 0, 0, Theme.dp(this, Theme.SP3));
+        power.setLayoutParams(pp);
+        power.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                askPower();
+            }
+        });
+        root.addView(power);
+
         list = Ds.cardWithRows(this);
         root.addView(list);
         setContentView(scroll);
@@ -90,6 +104,18 @@ public class CheckActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private void askPower() {
+        Power.ask(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (list != null && list.getChildCount() > 0) {
+            run();
+        }
     }
 
     private void render(JSONArray rows) {
@@ -131,6 +157,11 @@ public class CheckActivity extends Activity {
         } catch (Exception ignored) {
         }
         add(out, "إشعارات", notif, notif ? "مسموحة" : "اسمح بالإشعارات من إعدادات التطبيق");
+        boolean power = Power.exempt(c);
+        String oem = Power.oemHint();
+        add(out, "العمل في الخلفية", power,
+                (power ? "التطبيق مستثنى من توفير الطاقة" : "النظام ممكن يوقف الخدمة لما الشاشة تقفل. اضغط \"إعدادات الطاقة\" تحت")
+                        + (oem.isEmpty() ? "" : " · " + oem));
         add(out, "الجهاز مربوط", Pair.linked(c),
                 Pair.linked(c) ? "بصمة " + Pair.keyFp(c) : "اربط الجهاز من الرئيسية");
         boolean net = false;
@@ -166,6 +197,9 @@ public class CheckActivity extends Activity {
         add(out, "القواعد", true, rules == 0 ? "مفيش قواعد (مش خطأ)" : rules + " قاعدة مسجلة");
         int apps = Policy.allowed(c).size();
         add(out, "التطبيقات المسموحة", apps > 0, apps + " تطبيق مسموح");
+        int queued = Outbox.size(c);
+        add(out, "طابور النتايج", queued == 0,
+                queued == 0 ? "مفيش نتايج معلقة" : queued + " نتيجة مستنية الشبكة تتبعت");
         add(out, "اسم الجهاز", true, Dev.name(c));
         add(out, "توقيع الأوامر", true, "الوضع: " + Sign.modeLabel(Sign.mode(c)));
         add(out, "إصدار التطبيق", true, Pair.appVersion(c));

@@ -109,6 +109,10 @@ public class WatcherService extends Service {
                 started = System.currentTimeMillis();
                 BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"));
                 connected = true;
+                try {
+                    Outbox.flush(this);
+                } catch (Exception ignored) {
+                }
                 scan();
                 heartbeat();
                 backoff = 2000;
