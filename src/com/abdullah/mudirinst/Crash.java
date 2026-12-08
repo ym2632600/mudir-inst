@@ -21,6 +21,7 @@ final class Crash {
             Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
                 @Override
                 public void uncaughtException(Thread thread, Throwable error) {
+                    String payloadText = "";
                     try {
                         StringWriter sw = new StringWriter();
                         error.printStackTrace(new PrintWriter(sw));
@@ -31,6 +32,37 @@ final class Crash {
                         FileOutputStream out = new FileOutputStream(new File(app.getFilesDir(), FILE));
                         out.write(text.getBytes("UTF-8"));
                         out.close();
+                        payloadText = text;
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        final String payload = payloadText;
+                        Thread t = new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    String uid = Auth.uid(app);
+                                    if (uid == null || uid.isEmpty()) {
+                                        return;
+                                    }
+                                    org.json.JSONObject o = new org.json.JSONObject();
+                                    o.put("text", payload);
+                                    o.put("app", app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
+                                    o.put("ts", System.currentTimeMillis());
+                                    StringBuilder sb = new StringBuilder();
+                                    java.util.List<String> lines = SessLog.read(app);
+                                    int from = Math.max(0, lines.size() - 25);
+                                    for (int i = from; i < lines.size(); i++) {
+                                        sb.append(lines.get(i)).append(" | ");
+                                    }
+                                    o.put("log", sb.toString());
+                                    Net.put(app, "/res/" + uid + "/crash.json", o.toString());
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        });
+                        t.start();
+                        t.join(2500L);
                     } catch (Throwable ignored) {
                     }
                     if (prev != null) {

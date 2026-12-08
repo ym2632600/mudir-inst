@@ -1138,6 +1138,7 @@ public class MainActivity extends Activity {
     }
 
     private void pickApp() {
+        SessLog.add(this, "ضغط إضافة تطبيق");
         Safe.open(this, new Intent(this, AppsActivity.class));
     }
 

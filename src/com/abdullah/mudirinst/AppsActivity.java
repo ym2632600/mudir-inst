@@ -43,6 +43,7 @@ public class AppsActivity extends Activity {
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        SessLog.add(this, "شاشة التطبيقات: بدأت");
         try {
             buildScreen();
         } catch (Throwable screenError) {
@@ -148,6 +149,7 @@ public class AppsActivity extends Activity {
         load();
         render();
         setContentView(scroll);
+        SessLog.add(this, "شاشة التطبيقات: ظهرت");
     }
 
     private TextView chip(String label) {
