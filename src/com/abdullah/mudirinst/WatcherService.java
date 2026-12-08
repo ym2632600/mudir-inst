@@ -305,15 +305,76 @@ public class WatcherService extends Service {
         return PendingIntent.getActivity(this, (str + "b").hashCode(), new Intent(this, (Class<?>) BrowserActivity.class).putExtra("id", str).addFlags(805306368), 201326592);
     }
 
+    /** وصف مقروء لوسيطات الأمر بدل ما نرمي JSON خام في الإشعار. */
+    private static String describeParams(Context c, String type, JSONObject p) {
+        if (p == null || p.length() == 0) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        try {
+            String pkg = p.optString("package", "");
+            if (!pkg.isEmpty()) {
+                sb.append("التطبيق: ").append(appLabel(c, pkg)).append('\n');
+            }
+            if (p.has("steps")) {
+                org.json.JSONArray steps = p.optJSONArray("steps");
+                sb.append("الخطوات: ").append(steps == null ? "0" : String.valueOf(steps.length())).append('\n');
+            }
+            String url = p.optString("url", "");
+            if (!url.isEmpty()) {
+                sb.append("الرابط: ").append(host(url)).append('\n');
+            }
+            String sha = p.optString("sha256", "");
+            if (!sha.isEmpty()) {
+                sb.append("الهاش: ").append(sha.length() > 12 ? sha.substring(0, 12) + "…" : sha).append('\n');
+            }
+            String path = p.optString("path", "");
+            if (!path.isEmpty()) {
+                sb.append("المسار: ").append(path).append('\n');
+            }
+            String text = p.optString("text", "");
+            if (!text.isEmpty()) {
+                sb.append("النص: ").append(text.length() > 60 ? text.substring(0, 60) + "…" : text).append('\n');
+            }
+            if (sb.length() == 0) {
+                java.util.Iterator<String> it = p.keys();
+                int n = 0;
+                while (it.hasNext() && n < 3) {
+                    String k = it.next();
+                    sb.append(k).append(": ").append(String.valueOf(p.opt(k))).append('\n');
+                    n++;
+                }
+            }
+        } catch (Exception e) {
+            return "\n" + p.toString();
+        }
+        String out = sb.toString().trim();
+        return out.isEmpty() ? "" : "\n" + out;
+    }
+
+    private static String appLabel(Context c, String pkg) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    private static String host(String url) {
+        try {
+            String h = android.net.Uri.parse(url).getHost();
+            return h == null ? url : h;
+        } catch (Exception e) {
+            return url;
+        }
+    }
+
     private void notifyTask(String str, JSONObject jSONObject) {
         String str2;
         String optString = jSONObject.optString("type");
         JSONObject optJSONObject = jSONObject.optJSONObject("params");
-        if (optJSONObject == null || optJSONObject.length() <= 0) {
-            str2 = "";
-        } else {
-            str2 = "\n" + optJSONObject.toString();
-        }
+        str2 = describeParams(this, optString, optJSONObject);
         PendingIntent activity = PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592);
         long max = Math.max(1000L, jSONObject.optLong("expiresAt") - System.currentTimeMillis());
         Notification.Builder contentText = builder(this, CH_REQ).setSmallIcon(R.drawable.ic_stat).setContentTitle("طلب من إنست: " + Collector.label(optString)).setContentText("اضغط موافقة للتنفيذ أو رفض للإلغاء");
