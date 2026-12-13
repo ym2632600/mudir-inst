@@ -87,6 +87,10 @@ final class Backdrop {
         if (v == null || v.getVisibility() != View.VISIBLE || v instanceof Ds.GlassPane) {
             return;
         }
+        // أي حاجة خلفيتها زجاج هي سطح، فمش بتتصوّر في صورة اللي وراها
+        if (v.getBackground() instanceof Ds.Glass) {
+            return;
+        }
         int w = v.getWidth();
         int h = v.getHeight();
         if (w <= 0 || h <= 0) {

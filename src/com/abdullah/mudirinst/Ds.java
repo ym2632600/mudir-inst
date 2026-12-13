@@ -512,9 +512,15 @@ final class Ds {
         TextView b = text(c, label, Theme.BODY + 1f, fg, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(Theme.dp(c, 18), 0, Theme.dp(c, 18), 0);
-        GradientDrawable base = style == BTN_OUTLINED
-                ? shape(0x00000000, radius, Theme.OUTLINE, c)
-                : shape(bg, radius, c);
+        Drawable base;
+        if (style == BTN_TONAL) {
+            // الأزرار النغمية زجاج حقيقي، مش بلاطة رمادية
+            base = glass(b, radius, false);
+        } else if (style == BTN_OUTLINED) {
+            base = shape(0x00000000, radius, Theme.OUTLINE, c);
+        } else {
+            base = shape(bg, radius, c);
+        }
         b.setBackground(ripple(style == BTN_FILLED ? 0x33000000 : 0x24FFFFFF, base));
         b.setClickable(true);
         b.setFocusable(true);
