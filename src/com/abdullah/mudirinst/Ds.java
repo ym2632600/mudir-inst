@@ -574,8 +574,19 @@ final class Ds {
         e.setTextColor(Theme.INK);
         e.setTextSize(Theme.SUBTITLE);
         e.setTypeface(regular(c));
-        // حقل زجاجي شفاف بدل بلاطة مصمتة: بيبان على أي خلفية وبيعرف نفسه كحقل
-        e.setBackground(new Glass(null, c, Theme.R_ROW, 0x14FFFFFF, false));
+        // حقل زجاجي شفاف بدل بلاطة مصمتة، وله حالة تركيز واضحة: الزجاج بيفتح والحد بيولّع
+        final Drawable idle = new Glass(null, c, Theme.R_ROW, 0x14FFFFFF, false);
+        final LayerDrawable lit = new LayerDrawable(new Drawable[]{
+                new Glass(null, c, Theme.R_ROW, 0x1FFFFFFF, false),
+                shape(0x00000000, Theme.R_ROW, Theme.ACCENT, c)});
+        lit.setLayerInset(1, 0, 0, 0, 0);
+        e.setBackground(idle);
+        e.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                v.setBackground(hasFocus ? lit : idle);
+            }
+        });
         e.setPadding(Theme.dp(c, Theme.SP4), Theme.dp(c, Theme.SP3),
                 Theme.dp(c, Theme.SP4), Theme.dp(c, Theme.SP3));
         e.setTextDirection(View.TEXT_DIRECTION_RTL);
