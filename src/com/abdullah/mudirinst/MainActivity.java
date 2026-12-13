@@ -19,6 +19,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -83,7 +84,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         Api.init(this);
-        getWindow().setStatusBarColor(Theme.BG);
+        // الخلفية بتكمل ورا شريط الحالة، فمفيش شريط بلون تاني يقطعها من فوق
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        getWindow().setStatusBarColor(0x00000000);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         getWindow().setNavigationBarColor(Theme.BG);
 
         FrameLayout root = new GlassRoot(this);
@@ -143,15 +148,16 @@ public class MainActivity extends Activity {
         LinearLayout bar = Ds.glassRow(this);
         bar.setBackground(Ds.glass(bar, Theme.R_SHEET, true));
         bar.setElevation(Theme.dp(this, 8));
-        bar.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
-                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
+        bar.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP3),
+                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP3));
         View top = new View(this);
         top.setBackgroundColor(Theme.OUTLINE_SOFT);
         for (int i = 0; i < TAB_LABELS.length; i++) {
             final int index = i;
             LinearLayout item = Ds.column(this);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(Theme.dp(this, 48));
+            item.setMinimumHeight(Theme.dp(this, 52));
+            item.setPadding(0, Theme.dp(this, 2), 0, Theme.dp(this, 2));
             item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(0x00000000, Theme.R_ROW, this)));
             item.setClickable(true);
             item.setContentDescription(TAB_LABELS[i]);
@@ -337,12 +343,14 @@ public class MainActivity extends Activity {
         device.addView(open);
         hero.addView(device);
         hero.addView(Ds.divider(this));
-        LinearLayout kill = Ds.row(this);
+        LinearLayout kill = Ds.column(this);
         kill.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
-        kill.addView(Ds.text(this, "إيقاف فوري", Theme.SUBTITLE, Theme.INK, true),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView killGo = Ds.button(this, "نفّذ", Ds.BTN_DANGER);
-        killGo.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+        TextView killNote = Ds.text(this, "يقفل استقبال المهام وأي جلسة شغالة دلوقتي",
+                Theme.META, Theme.INK3, false);
+        killNote.setPadding(0, 0, 0, Theme.dp(this, Theme.SP2));
+        kill.addView(killNote);
+        TextView killGo = Ds.button(this, "إيقاف فوري", Ds.BTN_DANGER);
+        killGo.setLayoutParams(new LinearLayout.LayoutParams(-1, Theme.dp(this, 48)));
         killGo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

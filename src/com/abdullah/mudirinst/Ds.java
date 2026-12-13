@@ -176,21 +176,32 @@ final class Ds {
                     : null);
         }
 
-        /** مكان السطح جوه الشاشة، عشان نعرف نجيب أنهي جزء من صورة الخلفية. */
+        /**
+         * مكان السطح جوه الشاشة، وكمان هل هو جوه الجذر اللي صوّر الخلفية.
+         * لازم نتأكد من ده، وإلا هنرسم صورة شاشة تانية مكان اللي ورانا.
+         */
         private int[] where() {
             if (host == null) {
                 return null;
             }
+            View owner = Backdrop.owner();
+            if (owner == null) {
+                return null;
+            }
             int x = host.getLeft();
             int y = host.getTop();
+            boolean inside = host == owner;
             ViewParent p = host.getParent();
             while (p instanceof View) {
                 View v = (View) p;
                 x += v.getLeft() - v.getScrollX();
                 y += v.getTop() - v.getScrollY();
+                if (v == owner) {
+                    inside = true;
+                }
                 p = v.getParent();
             }
-            return new int[]{x, y};
+            return inside ? new int[]{x, y} : null;
         }
 
         private void sample(Canvas canvas, Bitmap back, int ox, int oy, int w, int h,
@@ -228,7 +239,7 @@ final class Ds {
             // ١. اللي ورا السطح: مغبّش ومكبّر شوية، والحرف بمكبّر أكبر في شريط ضيق
             Bitmap back = Backdrop.bitmap();
             int[] at = where();
-            if (back != null && at != null && host.getRootView() == Backdrop.owner()) {
+            if (back != null && at != null) {
                 RectF dst = new RectF(0, 0, w, h);
                 clip.reset();
                 clip.addRoundRect(rect, r, r, Path.Direction.CW);
@@ -309,21 +320,25 @@ final class Ds {
         return l;
     }
 
-    /** خلفية الشاشة: أسود + إضاءة رمادية باهتة عشان الزجاج يبان. */
+    /**
+     * خلفية الشاشة: حقل رمادي محايد، ضوء رئيسي من أعلى اليمين وضوء تعبئة خافت من تحت
+     * الشمال. الزجاج محتاج حاجة يتكسّر عليها، وإلا البلور مش بيبان أصلًا.
+     */
     static Drawable glassField(Context c) {
-        GradientDrawable base = new GradientDrawable();
-        base.setColor(Theme.BG);
-        GradientDrawable top = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x00FFFFFF, 0x12FFFFFF});
-        top.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        top.setGradientCenter(0.82f, -0.05f);
-        top.setGradientRadius(c.getResources().getDisplayMetrics().heightPixels * 0.62f);
-        GradientDrawable bottom = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x0BFFFFFF, 0x00FFFFFF});
-        bottom.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        bottom.setGradientCenter(0.18f, 1.05f);
-        bottom.setGradientRadius(c.getResources().getDisplayMetrics().heightPixels * 0.55f);
-        return new LayerDrawable(new Drawable[]{base, top, bottom});
+        int h = c.getResources().getDisplayMetrics().heightPixels;
+        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF11141A, 0xFF0C0E13, 0xFF08090D});
+        GradientDrawable key = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x00FFFFFF, 0x1FFFFFFF});
+        key.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        key.setGradientCenter(0.88f, -0.02f);
+        key.setGradientRadius(h * 0.78f);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x10FFFFFF, 0x00FFFFFF});
+        fill.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        fill.setGradientCenter(0.08f, 1.04f);
+        fill.setGradientRadius(h * 0.62f);
+        return new LayerDrawable(new Drawable[]{base, key, fill});
     }
 
     static Drawable ripple(int rippleColor, Drawable content) {
