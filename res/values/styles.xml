@@ -6,6 +6,9 @@
         <item name="android:colorPrimaryDark">@color/bg</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@color/bg</item>
+        <!-- الشاشة كلها من تصميمنا: شريط النظام الافتراضي كان بيقطع التصميم من فوق -->
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:titleTextColor">@color/text</item>
