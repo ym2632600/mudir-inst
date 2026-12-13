@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -309,8 +310,15 @@ public class AppsActivity extends Activity {
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
         LinearLayout texts = Ds.column(this);
-        texts.addView(Ds.text(this, label, Theme.BODY, Theme.INK, true));
-        texts.addView(Ds.text(this, pkg, Theme.META, Theme.INK3, false));
+        TextView nameView = Ds.text(this, label, Theme.BODY, Theme.INK, true);
+        nameView.setSingleLine(true);
+        nameView.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(nameView);
+        TextView pkgView = Ds.text(this, pkg, Theme.META, Theme.INK3, false);
+        pkgView.setSingleLine(true);
+        pkgView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        pkgView.setTextDirection(View.TEXT_DIRECTION_LTR);
+        texts.addView(pkgView);
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
 
         // الحالة شكلها شيبس، والإضافة ليها حد وعلامة + بدل نص عايم على الشمال
