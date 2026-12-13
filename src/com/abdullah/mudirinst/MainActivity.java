@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
 
-        FrameLayout root = new FrameLayout(this);
+        FrameLayout root = new GlassRoot(this);
         root.setBackground(Ds.glassField(this));
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
@@ -140,8 +140,8 @@ public class MainActivity extends Activity {
     private static final String[] TAB_ICONS = {"shield", "checklist", "key", "clock", "sliders"};
 
     private LinearLayout buildNav() {
-        LinearLayout bar = Ds.row(this);
-        bar.setBackground(Ds.glass(this, Theme.R_SHEET, true));
+        LinearLayout bar = Ds.glassRow(this);
+        bar.setBackground(Ds.glass(bar, Theme.R_SHEET, true));
         bar.setElevation(Theme.dp(this, 8));
         bar.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
                 Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
             icon.setImageDrawable(Icons.of(this, TAB_ICONS[i], active ? Theme.ACCENT : Theme.INK3, 22));
             label.setTextColor(active ? Theme.INK : Theme.INK3);
             item.setBackground(Ds.ripple(0x1AFFFFFF,
-                    active ? Ds.glassStrong(this, 14) : Ds.shape(0x00000000, 14, this)));
+                    active ? Ds.glassStrong(item, 14) : Ds.shape(0x00000000, 14, this)));
         }
     }
 

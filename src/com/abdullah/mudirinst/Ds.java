@@ -3,7 +3,9 @@ package com.abdullah.mudirinst;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Path;
 import android.graphics.ColorFilter;
 import android.graphics.Rect;
 import android.graphics.Paint;
@@ -22,6 +24,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -81,20 +84,28 @@ final class Ds {
         return d;
     }
 
-    /** سطح زجاج: تعبئة شفافة، حد مُضاء من أعلى اليمين، حرف داخلي لامع، وظل تلامس تحت. */
+    /** سطح زجاج مربوط بصاحبه: بيقرا اللي وراه من صورة الخلفية ويغبّشها. */
+    static Drawable glass(View host, int radiusDp, boolean topSheen) {
+        return new Glass(host, host.getContext(), radiusDp, Theme.GLASS_FILL, topSheen);
+    }
+
     static Drawable glass(Context c, int radiusDp, boolean topSheen) {
-        return new Glass(c, radiusDp, Theme.GLASS_FILL, topSheen);
+        return new Glass(null, c, radiusDp, Theme.GLASS_FILL, topSheen);
     }
 
     /** نفس الزجاج بتعبئة أقوى: للحالة المختارة في الشريط السفلي. */
+    static Drawable glassStrong(View host, int radiusDp) {
+        return new Glass(host, host.getContext(), radiusDp, Theme.GLASS_FILL_STRONG, false);
+    }
+
     static Drawable glassStrong(Context c, int radiusDp) {
-        return new Glass(c, radiusDp, Theme.GLASS_FILL_STRONG, false);
+        return new Glass(null, c, radiusDp, Theme.GLASS_FILL_STRONG, false);
     }
 
     /**
-     * الزجاج كـDrawable مرسوم بالإيد بدل طبقات GradientDrawable: الحد بيبقى جراديانت
-     * (لامع فوق، خافت تحت) فالسطح بيبان مضاء من جهة واحدة، والحرف الداخلي بيدي إحساس
-     * إن الحواف بتتكسر زي العدسة. مفيش أي لون جوه الزجاج نفسه.
+     * الزجاج الحقيقي: الطبقة اللي تحت هي صورة اللي ورا السطح مغبّشة ومكبّرة شوية،
+     * وفوقها سماكة الزجاج (حد مُضاء من جهة الضوء، حرف داخلي، وظل تلامس).
+     * مفيش أي لون جوه الزجاج: اللون كله جاي من اللي وراه.
      */
     static final class Glass extends Drawable {
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -102,10 +113,17 @@ final class Ds {
         private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint shadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint specPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint backPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF rect = new RectF();
+        private final Rect src = new Rect();
+        private final Path clip = new Path();
+        private final Path ring = new Path();
+        private final Path ringInner = new Path();
+        private final View host;
         private final float radius;
         private final float edgeInset;
         private final float shadeInset;
+        private final float lensInset;
         private final int fillColor;
         private final int fillTop;
         private final int fillBottom;
@@ -113,12 +131,14 @@ final class Ds {
         private int lastW;
         private int lastH;
 
-        Glass(Context c, int radiusDp, int fillColor, boolean specular) {
+        Glass(View host, Context c, int radiusDp, int fillColor, boolean specular) {
+            this.host = host;
             this.radius = Theme.dp(c, radiusDp);
             this.fillColor = fillColor;
             this.specular = specular;
             this.edgeInset = Theme.dp(c, 1.8f);
             this.shadeInset = Theme.dp(c, 1.2f);
+            this.lensInset = Theme.dp(c, 2.6f);
             fillPaint.setStyle(Paint.Style.FILL);
             fillPaint.setColor(fillColor);
             this.fillTop = Math.min(255, Math.round(((fillColor >>> 24) & 0xFF) * 1.55f));
@@ -138,7 +158,6 @@ final class Ds {
             }
             lastW = w;
             lastH = h;
-            // سماكة الزجاج: أفتح عند الحد العلوي اللي الضوء بيلمسه، وأغمق تحت
             fillPaint.setShader(new LinearGradient(0, 0, 0, h,
                     new int[]{(fillTop << 24) | 0x00FFFFFF, (fillBottom << 24) | 0x00FFFFFF},
                     new float[]{0f, 1f}, Shader.TileMode.CLAMP));
@@ -157,6 +176,41 @@ final class Ds {
                     : null);
         }
 
+        /** مكان السطح جوه الشاشة، عشان نعرف نجيب أنهي جزء من صورة الخلفية. */
+        private int[] where() {
+            if (host == null) {
+                return null;
+            }
+            int x = host.getLeft();
+            int y = host.getTop();
+            ViewParent p = host.getParent();
+            while (p instanceof View) {
+                View v = (View) p;
+                x += v.getLeft() - v.getScrollX();
+                y += v.getTop() - v.getScrollY();
+                p = v.getParent();
+            }
+            return new int[]{x, y};
+        }
+
+        private void sample(Canvas canvas, Bitmap back, int ox, int oy, int w, int h,
+                            float zoom, RectF dst) {
+            float s = Backdrop.SCALE;
+            float cx = (ox + w / 2f) * s;
+            float cy = (oy + h / 2f) * s;
+            float halfW = (w / 2f) * s / zoom;
+            float halfH = (h / 2f) * s / zoom;
+            int l = Math.round(Math.max(0f, cx - halfW));
+            int t = Math.round(Math.max(0f, cy - halfH));
+            int r = Math.round(Math.min(back.getWidth(), cx + halfW));
+            int b = Math.round(Math.min(back.getHeight(), cy + halfH));
+            if (r - l < 2 || b - t < 2) {
+                return;
+            }
+            src.set(l, t, r, b);
+            canvas.drawBitmap(back, src, dst, backPaint);
+        }
+
         @Override
         public void draw(Canvas canvas) {
             Rect b = getBounds();
@@ -170,10 +224,37 @@ final class Ds {
             canvas.save();
             canvas.translate(b.left, b.top);
             rect.set(0, 0, w, h);
+
+            // ١. اللي ورا السطح: مغبّش ومكبّر شوية، والحرف بمكبّر أكبر في شريط ضيق
+            Bitmap back = Backdrop.bitmap();
+            int[] at = where();
+            if (back != null && at != null && host.getRootView() == Backdrop.owner()) {
+                RectF dst = new RectF(0, 0, w, h);
+                clip.reset();
+                clip.addRoundRect(rect, r, r, Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clip);
+                sample(canvas, back, at[0] + b.left, at[1] + b.top, w, h, 1.035f, dst);
+                float t = Math.min(lensInset, Math.min(w, h) / 4f);
+                ring.reset();
+                ring.addRoundRect(rect, r, r, Path.Direction.CW);
+                ringInner.reset();
+                ringInner.addRoundRect(new RectF(t, t, w - t, h - t),
+                        Math.max(0f, r - t), Math.max(0f, r - t), Path.Direction.CW);
+                ring.op(ringInner, Path.Op.DIFFERENCE);
+                canvas.save();
+                canvas.clipPath(ring);
+                sample(canvas, back, at[0] + b.left, at[1] + b.top, w, h, 1.14f, dst);
+                canvas.restore();
+                canvas.restore();
+            }
+
+            // ٢. سماكة الزجاج فوق الصورة
             canvas.drawRoundRect(rect, r, r, fillPaint);
             if (specular) {
                 rect.set(1, 1, w - 1, h - 1);
                 canvas.drawRoundRect(rect, Math.max(0f, r - 1f), Math.max(0f, r - 1f), specPaint);
+                rect.set(0, 0, w, h);
             }
             rect.set(0.5f, 0.5f, w - 0.5f, h - 0.5f);
             canvas.drawRoundRect(rect, r, r, rimPaint);
@@ -206,6 +287,26 @@ final class Ds {
         public int getOpacity() {
             return PixelFormat.TRANSLUCENT;
         }
+    }
+
+    /** سطح بيستثني نفسه من صورة الخلفية: الزجاج ما يعكسش نفسه. */
+    static final class GlassPane extends LinearLayout {
+        GlassPane(Context c) {
+            super(c);
+        }
+    }
+
+    static LinearLayout glassColumn(Context c) {
+        LinearLayout l = new GlassPane(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout glassRow(Context c) {
+        LinearLayout l = new GlassPane(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
     }
 
     /** خلفية الشاشة: أسود + إضاءة رمادية باهتة عشان الزجاج يبان. */
@@ -323,8 +424,8 @@ final class Ds {
     }
 
     static LinearLayout card(Context c) {
-        LinearLayout l = column(c);
-        l.setBackground(glass(c, Theme.R_CARD, true));
+        LinearLayout l = glassColumn(c);
+        l.setBackground(glass(l, Theme.R_CARD, true));
         l.setPadding(Theme.dp(c, 18), Theme.dp(c, 16), Theme.dp(c, 18), Theme.dp(c, 16));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, 0, 0, Theme.dp(c, Theme.SP3));
