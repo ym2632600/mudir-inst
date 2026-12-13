@@ -57,9 +57,13 @@ sleep 4
 adb exec-out screencap -p > shots/apps.png
 # حقل البحث في التركيز: ده الوقت اللي الزجاج بيتحكم فيه
 adb shell input tap $(( W / 2 )) $(( H / 4 ))
-sleep 2
+# استنى الكيبورد يفتح فعلًا بدل ما نعتمد على وقت ثابت
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  adb shell dumpsys input_method | grep -q "mInputShown=true" && break
+  sleep 1
+done
 adb shell input text "chr"
-sleep 3
+sleep 4
 adb exec-out screencap -p > shots/apps-search-focused.png
 
 adb shell am start -n $PKG/.MainActivity
