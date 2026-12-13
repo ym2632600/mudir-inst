@@ -515,7 +515,7 @@ final class Ds {
         Drawable base;
         if (style == BTN_TONAL) {
             // الأزرار النغمية زجاج مصنفر: مادة خفيفة واضحة على الخلفية الغامقة، مش بلاطة ولا فتحة
-            base = new Glass(b, c, radius, 0x3AFFFFFF, false);
+            base = new Glass(null, c, radius, 0x3AFFFFFF, false);
         } else if (style == BTN_OUTLINED) {
             base = shape(0x00000000, radius, Theme.OUTLINE, c);
         } else {
