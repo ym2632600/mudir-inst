@@ -318,6 +318,7 @@ public class AppsActivity extends Activity {
         pkgView.setSingleLine(true);
         pkgView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         pkgView.setTextDirection(View.TEXT_DIRECTION_LTR);
+        pkgView.setGravity(android.view.Gravity.RIGHT);
         texts.addView(pkgView);
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
 

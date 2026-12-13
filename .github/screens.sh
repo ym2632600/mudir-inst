@@ -56,7 +56,7 @@ adb shell am start -n $PKG/.AppsActivity || true
 sleep 4
 adb exec-out screencap -p > shots/apps.png
 # حقل البحث في التركيز: ده الوقت اللي الزجاج بيتحكم فيه
-adb shell input tap $(( W / 2 )) $(( H * 268 / 2400 ))
+adb shell input tap $(( W / 2 )) $(( H / 4 ))
 sleep 2
 adb shell input text "chr"
 sleep 3
