@@ -568,7 +568,8 @@ final class Ds {
         e.setTextColor(Theme.INK);
         e.setTextSize(Theme.SUBTITLE);
         e.setTypeface(regular(c));
-        e.setBackground(shape(Theme.S2, Theme.R_ROW, Theme.OUTLINE, c));
+        // حقل زجاجي شفاف بدل بلاطة مصمتة: بيبان على أي خلفية وبيعرف نفسه كحقل
+        e.setBackground(new Glass(null, c, Theme.R_ROW, 0x14FFFFFF, false));
         e.setPadding(Theme.dp(c, Theme.SP4), Theme.dp(c, Theme.SP3),
                 Theme.dp(c, Theme.SP4), Theme.dp(c, Theme.SP3));
         e.setTextDirection(View.TEXT_DIRECTION_RTL);

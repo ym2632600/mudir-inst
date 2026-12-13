@@ -313,11 +313,12 @@ public class AppsActivity extends Activity {
         texts.addView(Ds.text(this, pkg, Theme.META, Theme.INK3, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        final TextView state = Ds.text(this,
-                isBlocked ? "محمي" : (isAllowed ? (Policy.scope(this, pkg) == Policy.SCOPE_CONTROL ? "تحكم كامل" : "قراءة بس") : "إضافة"),
-                Theme.META, isBlocked ? Theme.INK3 : (isAllowed ? Theme.OK : Theme.ACCENT), true);
-        state.setPadding(Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2),
-                Theme.dp(this, Theme.SP2), Theme.dp(this, Theme.SP2));
+        // الحالة شكلها شيبس، والإضافة ليها حد وعلامة + بدل نص عايم على الشمال
+        final TextView state = Ds.chip(this,
+                isBlocked ? "محمي" : (isAllowed
+                        ? (Policy.scope(this, pkg) == Policy.SCOPE_CONTROL ? "تحكم كامل" : "قراءة بس")
+                        : "+ إضافة"),
+                isBlocked ? "muted" : (isAllowed ? "ok" : "accent"));
         state.setMinWidth(Theme.dp(this, 96));
         state.setGravity(android.view.Gravity.CENTER);
         state.setOnClickListener(new View.OnClickListener() {
