@@ -1,4 +1,7 @@
-out/
+google-services.json
+.gradle/
+.gradle-out/
 build/
-*.jks
-*.keystore
+out/
+*.apk
+local.properties

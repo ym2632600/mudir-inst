@@ -43,6 +43,17 @@ final class Outbox {
             } catch (Exception ignored) {
             }
         }
+        // بعد الحفظ، بنحاول نبعتها على طول في الخلفية بدل ما نستنى اتصال جديد.
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(2000L);
+                } catch (InterruptedException ignored) {
+                }
+                flush(c);
+            }
+        }, "outbox").start();
     }
 
     static int size(Context c) {

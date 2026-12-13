@@ -12,6 +12,10 @@ public class BootReceiver extends BroadcastReceiver {
             Schedule.arm(context);
         } catch (Exception ignored) {
         }
+        try {
+            Keeper.arm(context);
+        } catch (Exception ignored) {
+        }
         if (Tasks.enabled(context)) {
             try {
                 WatcherService.start(context);

@@ -71,6 +71,44 @@ final class Net {
         return text;
     }
 
+    private static boolean watching;
+
+    /** أول ما الشبكة ترجع: نفضّي الطابور، ولو الاستماع واقف نرجّعه. */
+    static void watch(final Context c) {
+        if (watching) {
+            return;
+        }
+        watching = true;
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                return;
+            }
+            cm.registerDefaultNetworkCallback(new android.net.ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(android.net.Network network) {
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                Outbox.flush(c);
+                            } catch (Throwable ignored) {
+                            }
+                            try {
+                                if (Tasks.enabled(c) && Pair.linked(c)) {
+                                    WatcherService.start(c);
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }, "net").start();
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
     static InputStream open(Context context, String path) throws Exception {
         HttpURLConnection c = connect(context, path);
         return c.getInputStream();

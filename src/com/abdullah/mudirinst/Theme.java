@@ -31,6 +31,12 @@ final class Theme {
     static final int GLASS_RIM = 0x13FFFFFF;
     static final int GLASS_RIM_TOP = 0x30FFFFFF;
     static final int GLASS_SHEEN = 0x14FFFFFF;
+    // حد مُضاء من فوق: الضوء جاي من أعلى اليمين، فالحد العلوي لامع والسفلي بيكاد يختفي
+    static final int GLASS_RIM_LIT = 0x44FFFFFF;
+    static final int GLASS_RIM_LOW = 0x0AFFFFFF;
+    static final int GLASS_EDGE = 0x16FFFFFF;   // حرف داخلي رفيع تحت الحد العلوي
+    static final int GLASS_SHADE = 0x22000000;  // ظل تلامس أسفل السطح
+    static final int GLASS_SPEC = 0x1AFFFFFF;   // لمعة ناعمة من أعلى اليمين
 
     // ===== نص =====
     static final int INK = 0xFFECEEF2;         // 16.85 على BG · 15.74 على S1

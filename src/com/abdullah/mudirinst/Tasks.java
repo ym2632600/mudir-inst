@@ -96,7 +96,7 @@ final class Tasks {
             if (!pending(task)) {
                 return "الأمر لم يعد بانتظار القرار";
             }
-            if (System.currentTimeMillis() > task.optLong("expiresAt", 0L)) {
+            if (Clock.now(context) > task.optLong("expiresAt", 0L)) {
                 set(id, "status", "\"expired\"");
                 return "انتهت المهلة";
             }
@@ -111,6 +111,7 @@ final class Tasks {
             String type = task.optString("type");
             JSONObject params = task.optJSONObject("params") == null ? new JSONObject() : task.optJSONObject("params");
             Cmd.markExecuted(context, id);
+            Inflight.begin(context, id, type);
             set(id, "decidedAt", String.valueOf(System.currentTimeMillis()));
             set(id, "status", "\"approved\"");
             final java.util.concurrent.atomic.AtomicBoolean finished =
@@ -141,6 +142,7 @@ final class Tasks {
             }
             } finally {
                 finished.set(true);
+                Inflight.end(context, id);
             }
         } catch (Exception e) {
             JSONObject err = new JSONObject();
@@ -152,6 +154,10 @@ final class Tasks {
                 Outbox.put(context, id, err);
             }
             Audit.add(context, id, "?", "قرار", "فشل: " + e.getMessage());
+            // الفشل لازم يوصل للمستخدم، مش يفضل في السجل بس.
+            Notif.send(context, ("fail" + id).hashCode(), "فشل تنفيذ أمر",
+                    "السبب: " + Pure.shortErr(String.valueOf(e.getMessage() == null ? e : e.getMessage())));
+            SessLog.add(context, "فشل أمر واتبلّغ: " + Pure.shortErr(String.valueOf(e.getMessage())));
             return "فشل: " + e.getMessage();
         }
     }

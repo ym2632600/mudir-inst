@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private String auditQuery = "";
 
     private TextView statusText;
+    private View statusDot;
     private TextView statusSub;
     private TextView deviceLine;
     private TextView syncLine;
@@ -180,8 +181,8 @@ public class MainActivity extends Activity {
             TextView label = (TextView) item.getChildAt(1);
             icon.setImageDrawable(Icons.of(this, TAB_ICONS[i], active ? Theme.ACCENT : Theme.INK3, 22));
             label.setTextColor(active ? Theme.INK : Theme.INK3);
-            item.setBackground(Ds.ripple(0x1AFFFFFF, Ds.shape(
-                    active ? 0x1FFFC24B : 0x00000000, 14, this)));
+            item.setBackground(Ds.ripple(0x1AFFFFFF,
+                    active ? Ds.glassStrong(this, 14) : Ds.shape(0x00000000, 14, this)));
         }
     }
 
@@ -193,6 +194,7 @@ public class MainActivity extends Activity {
         pendingBox = null;
         historyBox = null;
         statusText = null;
+        statusDot = null;
         statusSub = null;
         deviceLine = null;
         syncLine = null;
@@ -225,7 +227,8 @@ public class MainActivity extends Activity {
 
     private ScrollView scroller() {
         ScrollView s = new ScrollView(this);
-        s.setBackgroundColor(Theme.BG);
+        // شفاف عن قصد: خلفية الشاشة (glassField) هي اللي بتدي الزجاج حاجة يعكسها
+        s.setBackgroundColor(0x00000000);
         s.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         s.setFillViewport(true);
         return s;
@@ -245,9 +248,16 @@ public class MainActivity extends Activity {
         LinearLayout page = page();
         s.addView(page);
 
+        LinearLayout statusRow = Ds.row(this);
+        statusRow.setPadding(0, Theme.dp(this, Theme.SP2), 0, 0);
+        statusDot = Ds.dot(this, Theme.INK3);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Theme.dp(this, 12), Theme.dp(this, 12));
+        dotLp.setMarginEnd(Theme.dp(this, Theme.SP2));
+        statusRow.addView(statusDot, dotLp);
         statusText = Ds.text(this, "…", Theme.HEADLINE, Theme.INK, true);
-        statusText.setPadding(0, Theme.dp(this, Theme.SP2), 0, Theme.dp(this, 2));
-        page.addView(statusText);
+        statusText.setPadding(0, 0, 0, Theme.dp(this, 2));
+        statusRow.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1f));
+        page.addView(statusRow);
         statusSub = Ds.text(this, "", Theme.BODY, Theme.INK3, false);
         page.addView(statusSub);
 
@@ -287,6 +297,27 @@ public class MainActivity extends Activity {
             });
             powerRow.addView(allowPower);
             hero.addView(powerRow);
+            hero.addView(Ds.divider(this));
+        }
+
+        if (Notif.blocked(this)) {
+            LinearLayout notifRow = Ds.row(this);
+            notifRow.setPadding(Theme.dp(this, 18), Theme.dp(this, Theme.SP3), Theme.dp(this, 18), Theme.dp(this, Theme.SP3));
+            LinearLayout notifCol = Ds.column(this);
+            notifCol.addView(Ds.text(this, "الإشعارات مقفولة", Theme.BODY, Theme.DANGER, true));
+            notifCol.addView(Ds.text(this, "طلب الموافقة مش هيوصلك، والأمر هيفضل معلق لحد ما تفتح التطبيق",
+                    Theme.META, Theme.INK3, false));
+            notifRow.addView(notifCol, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView allowNotif = Ds.button(this, "اسمح", Ds.BTN_TONAL);
+            allowNotif.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
+            allowNotif.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    askNotifications();
+                }
+            });
+            notifRow.addView(allowNotif);
+            hero.addView(notifRow);
             hero.addView(Ds.divider(this));
         }
 
@@ -670,6 +701,11 @@ public class MainActivity extends Activity {
             String type = o.optString("type");
             int every = o.optInt("every", 60);
             String everyText = every >= 1440 ? "كل يوم" : (every >= 60 ? "كل " + (every / 60) + " ساعة" : "كل " + every + " دقيقة");
+            long nextAt = o.optLong("next", 0L);
+            if (nextAt > 0) {
+                everyText = everyText + " · الجاي " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+                        .format(new java.util.Date(nextAt));
+            }
             TextView del = Ds.button(this, "حذف", Ds.BTN_TEXT);
             del.setTextColor(Theme.DANGER);
             del.setLayoutParams(new LinearLayout.LayoutParams(-2, Theme.dp(this, 48)));
@@ -898,6 +934,15 @@ public class MainActivity extends Activity {
                         }
                     }
                 }));
+        if (!Power.oemHint().isEmpty()) {
+            list.add(new Perm("أساسي", "بدء تلقائي", "مفيش طريقة نتأكد منها من جوه التطبيق، فافتحها بنفسك مرة واحدة: "
+                    + Power.oemHint(), false, "افتح", new Runnable() {
+                @Override
+                public void run() {
+                    Power.autostart(MainActivity.this);
+                }
+            }));
+        }
         list.add(new Perm("أساسي", "العرض فوق التطبيقات", "للمتصفح العائم اللي بيشتغل فوق أي تطبيق", FloatBrowser.canShow(this), "السماح",
                 new Runnable() {
                     @Override
@@ -1223,6 +1268,18 @@ public class MainActivity extends Activity {
             page.addView(c);
         }
 
+        TextView diag = Ds.button(this, "تصدير تشخيص", Ds.BTN_TONAL);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, Theme.dp(this, 48));
+        dlp.setMargins(0, 0, 0, Theme.dp(this, Theme.SP3));
+        diag.setLayoutParams(dlp);
+        diag.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Diag.share(MainActivity.this);
+            }
+        });
+        page.addView(diag);
+
         page.addView(Ds.section(this, "سجل التدقيق", ""));
         EditText aq = Ds.field(this, "دوّر في السجل: نوع الأمر أو النتيجة");
         aq.addTextChangedListener(new android.text.TextWatcher() {
@@ -1475,6 +1532,7 @@ public class MainActivity extends Activity {
             boolean enabled = Tasks.enabled(this);
             boolean connected = WatcherService.connected;
             statusText.setTextColor(Theme.INK);
+            Ds.setDotTone(statusDot, !linked ? Theme.INK3 : (!enabled ? Theme.WARN : (connected ? Theme.OK : Theme.WARN)));
             if (!linked) {
                 statusText.setText("الجهاز مش مربوط");
                 statusSub.setText("اربطه بحسابك عشان يستقبل المهام");
@@ -1485,11 +1543,15 @@ public class MainActivity extends Activity {
                 statusSub.setTextColor(Theme.WARN);
             } else if (connected) {
                 statusText.setText("متصل ويستقبل المهام");
-                statusSub.setText("كل أمر بيوصلك هنا قبل التنفيذ");
-                statusSub.setTextColor(Theme.OK);
+                boolean blocked = Notif.blocked(this);
+                statusSub.setText(blocked
+                        ? "بس الإشعارات مقفولة، فطلبات الموافقة مش هتوصلك"
+                        : "كل أمر بيوصلك هنا قبل التنفيذ");
+                statusSub.setTextColor(blocked ? Theme.WARN : Theme.OK);
             } else {
                 statusText.setText("جاري الاتصال…");
-                statusSub.setText("لو فضل كده، اتأكد من النت");
+                String why = Health.summary(this);
+                statusSub.setText(why.isEmpty() ? "لو فضل كده، اتأكد من النت" : why);
                 statusSub.setTextColor(Theme.WARN);
             }
             if (listenToggle != null) {

@@ -25,9 +25,8 @@ public class WatcherService extends Service {
     static final String CH_SVC = "svc";
     static volatile boolean connected = false;
     private Thread thread;
-    private PowerManager.WakeLock wl;
     private volatile boolean running = false;
-    private final Set<String> notified = new HashSet();
+    private static final Set<String> notified = new HashSet<String>();
 
     @Override // android.app.Service
     public IBinder onBind(Intent intent) {
@@ -70,9 +69,11 @@ public class WatcherService extends Service {
         channels(this);
         startForeground(1, builder(this, CH_SVC).setSmallIcon(R.drawable.ic_stat).setContentTitle("Mudir بيستمع للمهام").setContentText("لا يتم تنفيذ أي شيء إلا بعد موافقتك").setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).build());
         if (!Tasks.enabled(this) || !Pair.linked(this)) {
+            Keeper.cancel(this);
             stopSelf();
             return 2;
         }
+        Keeper.arm(this);
         if (!this.running) {
             this.running = true;
             Thread thread = new Thread(new Runnable() { // from class: com.abdullah.mudirinst.WatcherService$$ExternalSyntheticLambda0
@@ -85,6 +86,13 @@ public class WatcherService extends Service {
             thread.start();
         }
         return 1;
+    }
+
+    @Override // android.app.Service
+    public void onTaskRemoved(Intent rootIntent) {
+        // المستخدم شال التطبيق من قائمة التشغيل: بنسلّح الحارس عشان الخدمة ترجع.
+        Keeper.arm(this);
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override // android.app.Service
@@ -109,9 +117,19 @@ public class WatcherService extends Service {
                 started = System.currentTimeMillis();
                 BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"));
                 connected = true;
+                Health.ok(this);
+                Keeper.beat(this);
                 try {
                     Outbox.flush(this);
                 } catch (Exception ignored) {
+                }
+                try {
+                    Clock.sync(this);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Inflight.reconcile(this);
+                } catch (Throwable ignored) {
                 }
                 scan();
                 heartbeat();
@@ -135,6 +153,7 @@ public class WatcherService extends Service {
                 if (!this.running) {
                     break;
                 }
+                Health.fail(this, String.valueOf(e.getMessage() == null ? e : e.getMessage()));
                 try {
                     Thread.sleep(backoff);
                 } catch (InterruptedException ie) {
@@ -159,11 +178,28 @@ public class WatcherService extends Service {
 
     private void scan() {
         try {
-            Rules.evaluate(this);
+            pollOnce(this);
+        } catch (Throwable t) {
+            Health.fail(this, "استعلام: " + t.getMessage());
+        }
+    }
+
+    /**
+     * استعلام واحد كامل. بيرمي لو الشبكة فشلت، عشان اللي بينادي يسجّل السبب
+     * بدل ما الفشل يتبلع في صمت.
+     */
+    static int pollOnce(Context c) throws Exception {
+        try {
+            Rules.evaluate(c);
         } catch (Throwable ignored) {
         }
+        JSONObject tasks = Api.tasks(c);
+        handle(c, tasks);
+        return tasks.length();
+    }
+
+    static synchronized void handle(final Context c, JSONObject tasks) {
         try {
-            JSONObject tasks = Api.tasks();
             // نمسك بس الأوامر اللي لسه موجودة، عشان الذاكرة ما تكبرش مع الليل.
             try {
                 Set<String> live = new HashSet<>();
@@ -171,10 +207,10 @@ public class WatcherService extends Service {
                 while (it.hasNext()) {
                     live.add(it.next());
                 }
-                this.notified.retainAll(live);
+                notified.retainAll(live);
             } catch (Exception ignored) {
             }
-            long currentTimeMillis = System.currentTimeMillis();
+            long currentTimeMillis = Clock.now(c);
             Iterator<String> keys = tasks.keys();
             while (keys.hasNext()) {
                 final String next = keys.next();
@@ -182,12 +218,12 @@ public class WatcherService extends Service {
                 if (optJSONObject != null && Tasks.pending(optJSONObject)
                         && currentTimeMillis > optJSONObject.optLong("expiresAt", 0L)) {
                     // الأمر فات وقته وهو لسه بانتظار قرار: بنقفله بدل ما يفضل معلق للأبد.
-                    if (this.notified.add(next)) {
+                    if (notified.add(next)) {
                         try {
                             Tasks.set(next, "status", "\"expired\"");
                         } catch (Exception ignored) {
                         }
-                        Audit.add(this, next, optJSONObject.optString("type"), "استلام", "انتهت المهلة قبل القرار");
+                        Audit.add(c, next, optJSONObject.optString("type"), "استلام", "انتهت المهلة قبل القرار");
                     }
                 }
                 if (optJSONObject != null && Tasks.pending(optJSONObject)
@@ -195,53 +231,53 @@ public class WatcherService extends Service {
                         && !Collector.allowed(optJSONObject.optString("type"))) {
                     // نوع مش موجود في التطبيق: بنقوله بصراحة بدل ما نتجاهله.
                     String unknown = optJSONObject.optString("type");
-                    if (this.notified.add(next)) {
+                    if (notified.add(next)) {
                         try {
                             Tasks.set(next, "status", "\"rejected\"");
                             Tasks.set(next, "error", org.json.JSONObject.quote("نوع غير مدعوم: " + unknown));
                         } catch (Exception ignored) {
                         }
-                        Audit.add(this, next, unknown, "استلام", "اترفض: نوع الأمر مش مدعوم");
-                        SessLog.add(this, "أمر بنوع غير مدعوم اترفض: " + unknown);
+                        Audit.add(c, next, unknown, "استلام", "اترفض: نوع الأمر مش مدعوم");
+                        SessLog.add(c, "أمر بنوع غير مدعوم اترفض: " + unknown);
                     }
                 }
                 if (optJSONObject != null && Tasks.pending(optJSONObject) && currentTimeMillis <= optJSONObject.optLong("expiresAt", 0L) && Collector.allowed(optJSONObject.optString("type"))) {
                     String optString = optJSONObject.optString("type");
-                    String sigBad = Sign.check(this, next, optString,
+                    String sigBad = Sign.check(c, next, optString,
                             optJSONObject.optJSONObject("params"), optJSONObject.optString("sig"));
                     if (sigBad != null) {
                         try {
                             Tasks.set(next, "status", "\"rejected\"");
                         } catch (Exception ignored) {
                         }
-                        Audit.add(this, next, optString, "توقيع", "اترفض: " + sigBad);
-                        SessLog.add(this, "أمر " + optString + " اترفض: " + sigBad);
+                        Audit.add(c, next, optString, "توقيع", "اترفض: " + sigBad);
+                        SessLog.add(c, "أمر " + optString + " اترفض: " + sigBad);
                         continue;
                     }
-                    if (this.notified.add(next)) {
+                    if (notified.add(next)) {
                         try {
                             Tasks.set(next, "status", "\"pending\"");
                         } catch (Exception ignored) {
                         }
-                        int autoMode = Auto.mode(this, optString);
+                        int autoMode = Auto.mode(c, optString);
                         if (autoMode == Auto.BLOCK) {
                             try {
                                 Tasks.set(next, "status", "\"rejected\"");
                             } catch (Exception ignored) {
                             }
-                            Audit.add(this, next, optString, "ممنوع", "اترفض تلقائيًا حسب الإعداد");
-                            SessLog.add(this, "أمر " + optString + " اترفض: نوعه ممنوع في الإعدادات");
+                            Audit.add(c, next, optString, "ممنوع", "اترفض تلقائيًا حسب الإعداد");
+                            SessLog.add(c, "أمر " + optString + " اترفض: نوعه ممنوع في الإعدادات");
                             continue;
                         }
                         boolean forceAsk = "install_app".equals(optString);
                         if (!forceAsk && (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY)
-                                && !Auto.allow(this)) {
+                                && !Auto.allow(c)) {
                             try {
                                 Tasks.set(next, "status", "\"rejected\"");
                             } catch (Exception ignored) {
                             }
-                            Audit.add(this, next, optString, "حد الأوامر", "اترفض: تعدّينا الحد في الساعة");
-                            SessLog.add(this, "أمر " + optString + " اترفض: حد الأوامر في الساعة");
+                            Audit.add(c, next, optString, "حد الأوامر", "اترفض: تعدّينا الحد في الساعة");
+                            SessLog.add(c, "أمر " + optString + " اترفض: حد الأوامر في الساعة");
                             continue;
                         }
                         if (!forceAsk && (autoMode == Auto.AUTO || autoMode == Auto.NOTIFY)) {
@@ -251,19 +287,19 @@ public class WatcherService extends Service {
                             new Thread(new Runnable() {
                                 @Override
                                 public void run() {
-                                    String r = Tasks.decide(WatcherService.this, autoId, true);
+                                    String r = Tasks.decide(c, autoId, true);
                                     if (tell) {
-                                        notifyDone(autoId, autoType, r);
+                                        notifyDone(c, autoId, autoType, r);
                                     }
                                 }
                             }).start();
                             continue;
                         }
                         if (optString.equals("ui_plan")) {
-                            notifyTask(next, optJSONObject);
+                            notifyTask(c, next, optJSONObject);
                         } else if (optString.startsWith("ui_")) {
                             if (optString.equals("ui_control")) {
-                                notifyTask(next, optJSONObject);
+                                notifyTask(c, next, optJSONObject);
                             } else {
                                 new Thread(new Runnable() { // from class: com.abdullah.mudirinst.WatcherService$$ExternalSyntheticLambda1
                                     @Override // java.lang.Runnable
@@ -274,7 +310,7 @@ public class WatcherService extends Service {
                             }
                         } else if (Browser.isBrowser(optString)) {
                             if (optString.equals("browser_fill_login")) {
-                                notifyTask(next, optJSONObject);
+                                notifyTask(c, next, optJSONObject);
                             } else if (Sess.active()) {
                                 new Thread(new Runnable() { // from class: com.abdullah.mudirinst.WatcherService$$ExternalSyntheticLambda2
                                     @Override // java.lang.Runnable
@@ -283,7 +319,7 @@ public class WatcherService extends Service {
                                     }
                                 }).start();
                             } else if (optString.equals("browser_open")) {
-                                notifyTask(next, optJSONObject);
+                                notifyTask(c, next, optJSONObject);
                             } else {
                                 try {
                                     Browser.fail(next, "no_active_session: send browser_open first");
@@ -291,7 +327,7 @@ public class WatcherService extends Service {
                                 }
                             }
                         } else {
-                            notifyTask(next, optJSONObject);
+                            notifyTask(c, next, optJSONObject);
                         }
                     }
                 }
@@ -301,38 +337,28 @@ public class WatcherService extends Service {
     }
 
     /** إشعار بنتيجة أمر اتنفذ أوتوماتيك، عشان المستخدم يعرف من غير ما يفتح التطبيق. */
-    private void notifyDone(String id, String type, String result) {
-        try {
-            NotificationManager nm = (NotificationManager) getSystemService(NotificationManager.class);
-            Notification n = builder(this, CH_REQ)
-                    .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("إنست نفّذ: " + Collector.label(type))
-                    .setContentText(String.valueOf(result))
-                    .setAutoCancel(true)
-                    .build();
-            nm.notify(("done" + id).hashCode(), n);
-        } catch (Exception ignored) {
-        }
+    private static void notifyDone(Context c, String id, String type, String result) {
+        Notif.send(c, ("done" + id).hashCode(), "إنست نفّذ: " + Collector.label(type), String.valueOf(result));
     }
 
-    private PendingIntent act(String str, boolean z) {
-        Intent intent = new Intent(this, (Class<?>) ActionReceiver.class);
+    private static PendingIntent act(Context c, String str, boolean z) {
+        Intent intent = new Intent(c, (Class<?>) ActionReceiver.class);
         intent.setAction(z ? "approve" : "reject");
         intent.putExtra("id", str);
-        return PendingIntent.getBroadcast(this, (str + z).hashCode(), intent, 201326592);
+        return PendingIntent.getBroadcast(c, (str + z).hashCode(), intent, 201326592);
     }
 
-    private PendingIntent approveIntent(String str, String str2) {
+    private static PendingIntent approveIntent(Context c, String str, String str2) {
         if (Mutation.isMutation(str2) || "ui_plan".equals(str2)) {
-            return PendingIntent.getActivity(this, (str + "c").hashCode(), new Intent(this, (Class<?>) ConfirmActivity.class).putExtra("id", str).addFlags(268435456), 201326592);
+            return PendingIntent.getActivity(c, (str + "c").hashCode(), new Intent(c, (Class<?>) ConfirmActivity.class).putExtra("id", str).addFlags(268435456), 201326592);
         }
         if ("open_app".equals(str2) || "ui_control".equals(str2)) {
-            return PendingIntent.getActivity(this, (str + "o").hashCode(), new Intent(this, (Class<?>) OpenAppActivity.class).putExtra("id", str).addFlags(268435456), 201326592);
+            return PendingIntent.getActivity(c, (str + "o").hashCode(), new Intent(c, (Class<?>) OpenAppActivity.class).putExtra("id", str).addFlags(268435456), 201326592);
         }
         if (!Browser.isBrowser(str2)) {
-            return act(str, true);
+            return act(c, str, true);
         }
-        return PendingIntent.getActivity(this, (str + "b").hashCode(), new Intent(this, (Class<?>) BrowserActivity.class).putExtra("id", str).addFlags(805306368), 201326592);
+        return PendingIntent.getActivity(c, (str + "b").hashCode(), new Intent(c, (Class<?>) BrowserActivity.class).putExtra("id", str).addFlags(805306368), 201326592);
     }
 
     /** وصف مقروء لوسيطات الأمر بدل ما نرمي JSON خام في الإشعار. */
@@ -400,24 +426,30 @@ public class WatcherService extends Service {
         }
     }
 
-    private void notifyTask(String str, JSONObject jSONObject) {
+    private static void notifyTask(Context c, String str, JSONObject jSONObject) {
         String str2;
         String optString = jSONObject.optString("type");
         JSONObject optJSONObject = jSONObject.optJSONObject("params");
-        str2 = describeParams(this, optString, optJSONObject);
-        PendingIntent activity = PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592);
+        str2 = describeParams(c, optString, optJSONObject);
+        PendingIntent activity = PendingIntent.getActivity(c, 0, new Intent(c, (Class<?>) MainActivity.class), 201326592);
         long max = Math.max(1000L, jSONObject.optLong("expiresAt") - System.currentTimeMillis());
-        Notification.Builder contentText = builder(this, CH_REQ).setSmallIcon(R.drawable.ic_stat).setContentTitle("طلب من إنست: " + Collector.label(optString)).setContentText("اضغط موافقة للتنفيذ أو رفض للإلغاء");
+        Notification.Builder contentText = builder(c, CH_REQ).setSmallIcon(R.drawable.ic_stat).setContentTitle("طلب من إنست: " + Collector.label(optString)).setContentText("اضغط موافقة للتنفيذ أو رفض للإلغاء");
         Notification.BigTextStyle bigTextStyle = new Notification.BigTextStyle();
         StringBuilder sb = new StringBuilder("إنست يطلب: ");
         sb.append(Collector.label(optString));
-        sb.append("\nالجهاز: ").append(Dev.name(this));
+        sb.append("\nالجهاز: ").append(Dev.name(c));
         sb.append(str2);
         sb.append(Browser.isBrowser(optString) ? "\nالموافقة تفتح جلسة متصفح مدتها 10 دقائق تظهر على الشاشة، ويمكنك إيقافها بأي وقت." : "ui_plan".equals(optString) ? "\nخطة من عدة خطوات: الموافقة تعرض شاشة بكل الخطوات بالترتيب، ولا يبدأ شيء قبل ضغطك تنفيذ." : Mutation.isMutation(optString) ? "\nمهمة تغيير: الموافقة تعرض شاشة تأكيد باسم الهدف بالضبط، ولا يحدث شيء قبل ضغطك تنفيذ." : "\nالمهمة للقراءة فقط وبتنتهي خلال دقيقة.");
-        Notification.Builder addAction = contentText.setStyle(bigTextStyle.bigText(sb.toString())).setContentIntent(activity).setAutoCancel(true).setPriority(1).setDefaults(-1).addAction(new Notification.Action.Builder((Icon) null, "موافقة", approveIntent(str, optString)).build()).addAction(new Notification.Action.Builder((Icon) null, "رفض", act(str, false)).build());
+        if (Notif.blocked(c)) {
+            // الإشعار مقفول، فالطلب مش هيوصل. بنسجله ونقول السبب في الشاشة بدل ما يضيع في صمت.
+            Health.note(c, "طلب وصل والإشعارات مقفولة: " + Collector.label(optString));
+            Audit.add(c, str, optString, "استلام", "الطلب مش هيوصل: الإشعارات مقفولة");
+            SessLog.add(c, "طلب " + optString + " وصل والإشعارات مقفولة");
+        }
+        Notification.Builder addAction = contentText.setStyle(bigTextStyle.bigText(sb.toString())).setContentIntent(activity).setAutoCancel(true).setPriority(1).setDefaults(-1).addAction(new Notification.Action.Builder((Icon) null, "موافقة", approveIntent(c, str, optString)).build()).addAction(new Notification.Action.Builder((Icon) null, "رفض", act(c, str, false)).build());
         if (Build.VERSION.SDK_INT >= 26) {
             addAction.setTimeoutAfter(max);
         }
-        ((NotificationManager) getSystemService("notification")).notify(str.hashCode(), addAction.build());
+        ((NotificationManager) c.getSystemService("notification")).notify(str.hashCode(), addAction.build());
     }
 }

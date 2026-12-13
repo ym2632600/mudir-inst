@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application' version '8.5.0'
+    id 'com.google.gms.google-services' version '4.4.2'
+}
+
+// الـaapt2 بيقرا الباكدج من المانيفست، وAGP 8 بيرفضها هناك. بنعمل نسخة من غيرها
+// عشان البناءين يفضلوا شغالين من نفس الملف الواحد.
+layout.buildDirectory = file('.gradle-out')
+
+def gradleManifest = file('.gradle-out/AndroidManifest.xml')
+gradleManifest.parentFile.mkdirs()
+gradleManifest.text = file('AndroidManifest.xml').getText('UTF-8')
+        .replace('package="com.abdullah.mudirinst"', '')
+        // خدمة الدفع موجودة في بناء Gradle بس، لأن بناء aapt2 مش عنده مكتبات Firebase.
+        .replace('</application>', '''    <service android:name="com.abdullah.mudirinst.Push" android:exported="false">
+        <intent-filter>
+            <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+        </intent-filter>
+    </service>
+</application>''')
+
+android {
+    namespace 'com.abdullah.mudirinst'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.abdullah.mudirinst'
+        minSdk 26
+        targetSdk 33
+        versionCode 75
+        versionName '2.15.0'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile '.gradle-out/AndroidManifest.xml'
+            java.srcDirs = ['src', 'src-fcm']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.0.0'
+}
+
+// نفس اختبارات الحسابات الصافية، بتشتغل من جوه Gradle كمان.
+tasks.register('testPure', Exec) {
+    group = 'verification'
+    description = 'Runs the pure logic tests on the JVM'
+    workingDir projectDir
+    environment 'JAVA_HOME', System.getProperty('java.home')
+    commandLine 'bash', 'tests/run.sh'
+}

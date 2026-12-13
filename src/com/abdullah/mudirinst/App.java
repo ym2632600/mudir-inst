@@ -14,8 +14,24 @@ public class App extends Application {
             Dev.ensure(this);
             Pair.migrate(this);
             WatcherService.channels(this);
+            Keeper.arm(this);
         } catch (Throwable e) {
             SessLog.add(this, "بدء التطبيق: " + e);
         }
+        // طابور النتايج بيتفرّغ أول ما التطبيق يفتح، مش بس لما الستريم يتصل.
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Outbox.flush(App.this);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Inflight.reconcile(App.this);
+                } catch (Throwable ignored) {
+                }
+            }
+        }, "boot").start();
+        Net.watch(this);
     }
 }

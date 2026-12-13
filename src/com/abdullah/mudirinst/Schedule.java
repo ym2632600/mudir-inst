@@ -52,6 +52,7 @@ final class Schedule {
             o.put("type", type);
             o.put("every", everyMinutes);
             o.put("enabled", true);
+            o.put("next", System.currentTimeMillis() + Pure.clampEvery(everyMinutes) * 60000L);
             a.put(o);
             save(c, a);
             arm(c);
@@ -92,15 +93,44 @@ final class Schedule {
             return;
         }
         JSONArray a = all(c);
+        boolean dirty = false;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null || !o.optBoolean("enabled", true)) {
                 continue;
             }
-            int every = Math.max(15, o.optInt("every", 60));
-            long when = System.currentTimeMillis() + every * 60000L;
+            int every = Pure.clampEvery(o.optInt("every", 60));
+            long now = System.currentTimeMillis();
+            long when = o.optLong("next", 0L);
+            if (when <= now) {
+                // الميعاد فات (ريبوت أو نوم طويل): بنقرّبه دقيقة بدل ما نستنى فترة كاملة.
+                when = now + 60000L;
+                try {
+                    o.put("next", when);
+                    dirty = true;
+                } catch (Exception ignored) {
+                }
+            }
             armOne(c, am, o.optString("id"), when);
         }
+        if (dirty) {
+            save(c, a);
+        }
+    }
+
+    /** بيثبت الميعاد الجاي على الجدولة نفسها، عشان الفترة متتزحلقش كل مرة. */
+    private static void setNext(Context c, String id, long next) {
+        JSONArray a = all(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && id.equals(o.optString("id"))) {
+                try {
+                    o.put("next", next);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        save(c, a);
     }
 
     private static void armOne(Context c, AlarmManager am, String id, long when) {
@@ -122,8 +152,16 @@ final class Schedule {
         if (o == null || !o.optBoolean("enabled", true)) {
             return;
         }
-        arm(c);
         final String type = o.optString("type");
+        int every = Pure.clampEvery(o.optInt("every", 60));
+        long now = System.currentTimeMillis();
+        long prev = o.optLong("next", 0L);
+        boolean late = Pure.catchUp(prev, now, every);
+        setNext(c, id, Pure.nextAt(prev, now, every));
+        arm(c);
+        if (late) {
+            Audit.add(c, id, type, "جدولة", "فاتت ميعادها واتنفذت أول ما الجهاز صحى");
+        }
         int mode = Auto.mode(c, type);
         if (mode == Auto.BLOCK) {
             Audit.add(c, id, type, "جدولة", "اتخطى: نوعه ممنوع في الإعدادات");

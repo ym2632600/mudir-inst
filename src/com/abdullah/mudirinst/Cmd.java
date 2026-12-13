@@ -28,7 +28,7 @@ final class Cmd {
             return null;
         }
         long expiresAt = o.optLong("expiresAt", 0L);
-        if (expiresAt > 0 && System.currentTimeMillis() > expiresAt) {
+        if (expiresAt > 0 && Clock.now(context) > expiresAt) {
             reject(context, id, "الأمر منتهي");
             return null;
         }
@@ -58,7 +58,7 @@ final class Cmd {
                     return null;
                 }
             }
-            if (executed(context).contains(id)) {
+            if (executed(context, id)) {
                 reject(context, id, "أمر مكرر");
                 return null;
             }
@@ -70,18 +70,62 @@ final class Cmd {
         }
     }
 
+    /**
+     * سجل «اتنفذ» بوقت لكل معرّف: بنشيل الأقدم من ناحية الوقت، مش أي واحد،
+     * وبنسيب 48 ساعة بس. ده اللي بيمنع تنفيذ أمر مكرر بعد شهور.
+     */
     static void markExecuted(Context context, String id) {
-        Set<String> set = executed(context);
-        set.add(id);
-        while (set.size() > 200) {
-            String first = set.iterator().next();
-            set.remove(first);
+        try {
+            SharedPreferences p = context.getSharedPreferences(Dev.PREFS, 0);
+            JSONObject done;
+            try {
+                done = new JSONObject(p.getString("doneAt", "{}"));
+            } catch (Exception e) {
+                done = new JSONObject();
+            }
+            done.put(id, System.currentTimeMillis());
+            long now = System.currentTimeMillis();
+            java.util.Iterator<String> it = done.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                if (Pure.tooOld(done.optLong(k, 0L), now, 48L * 3600L * 1000L)) {
+                    it.remove();
+                }
+            }
+            while (done.length() > 500) {
+                String oldest = null;
+                long oldestAt = Long.MAX_VALUE;
+                java.util.Iterator<String> it2 = done.keys();
+                while (it2.hasNext()) {
+                    String k = it2.next();
+                    long at = done.optLong(k, 0L);
+                    if (at < oldestAt) {
+                        oldestAt = at;
+                        oldest = k;
+                    }
+                }
+                if (oldest == null) {
+                    break;
+                }
+                done.remove(oldest);
+            }
+            p.edit().putString("doneAt", done.toString()).apply();
+        } catch (Throwable ignored) {
         }
-        context.getSharedPreferences(Dev.PREFS, 0).edit().putStringSet("done", set).apply();
     }
 
-    private static Set<String> executed(Context context) {
-        return new HashSet<>(context.getSharedPreferences(Dev.PREFS, 0).getStringSet("done", new HashSet<String>()));
+    private static boolean executed(Context context, String id) {
+        try {
+            SharedPreferences p = context.getSharedPreferences(Dev.PREFS, 0);
+            JSONObject done = new JSONObject(p.getString("doneAt", "{}"));
+            if (done.has(id)) {
+                return true;
+            }
+            // توافق مع الشكل القديم اللي كان مخزّن كـSet.
+            return p.getStringSet("done", new HashSet<String>()).contains(id);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static void reject(Context context, String id, String reason) {

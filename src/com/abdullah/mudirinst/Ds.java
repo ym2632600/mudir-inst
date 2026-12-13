@@ -4,8 +4,15 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Rect;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.LinearGradient;
+import android.graphics.Outline;
+import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -74,22 +81,131 @@ final class Ds {
         return d;
     }
 
-    /** سطح زجاج: تعبئة شفافة + حد 1dp + لمعة من فوق. */
+    /** سطح زجاج: تعبئة شفافة، حد مُضاء من أعلى اليمين، حرف داخلي لامع، وظل تلامس تحت. */
     static Drawable glass(Context c, int radiusDp, boolean topSheen) {
-        int r = Theme.dp(c, radiusDp);
-        GradientDrawable base = new GradientDrawable();
-        base.setColor(Theme.GLASS_FILL);
-        base.setCornerRadius(r);
-        base.setStroke(Math.max(1, Theme.dp(c, 1)), Theme.GLASS_RIM);
-        if (!topSheen) {
-            return base;
+        return new Glass(c, radiusDp, Theme.GLASS_FILL, topSheen);
+    }
+
+    /** نفس الزجاج بتعبئة أقوى: للحالة المختارة في الشريط السفلي. */
+    static Drawable glassStrong(Context c, int radiusDp) {
+        return new Glass(c, radiusDp, Theme.GLASS_FILL_STRONG, false);
+    }
+
+    /**
+     * الزجاج كـDrawable مرسوم بالإيد بدل طبقات GradientDrawable: الحد بيبقى جراديانت
+     * (لامع فوق، خافت تحت) فالسطح بيبان مضاء من جهة واحدة، والحرف الداخلي بيدي إحساس
+     * إن الحواف بتتكسر زي العدسة. مفيش أي لون جوه الزجاج نفسه.
+     */
+    static final class Glass extends Drawable {
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint specPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final float radius;
+        private final float edgeInset;
+        private final float shadeInset;
+        private final int fillColor;
+        private final int fillTop;
+        private final int fillBottom;
+        private final boolean specular;
+        private int lastW;
+        private int lastH;
+
+        Glass(Context c, int radiusDp, int fillColor, boolean specular) {
+            this.radius = Theme.dp(c, radiusDp);
+            this.fillColor = fillColor;
+            this.specular = specular;
+            this.edgeInset = Theme.dp(c, 1.8f);
+            this.shadeInset = Theme.dp(c, 1.2f);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(fillColor);
+            this.fillTop = Math.min(255, Math.round(((fillColor >>> 24) & 0xFF) * 1.55f));
+            this.fillBottom = Math.round(((fillColor >>> 24) & 0xFF) * 0.80f);
+            rimPaint.setStyle(Paint.Style.STROKE);
+            rimPaint.setStrokeWidth(Math.max(1f, Theme.dp(c, 1)));
+            edgePaint.setStyle(Paint.Style.STROKE);
+            edgePaint.setStrokeWidth(Math.max(1f, Theme.dp(c, 0.8f)));
+            shadePaint.setStyle(Paint.Style.STROKE);
+            shadePaint.setStrokeWidth(Math.max(1f, Theme.dp(c, 1)));
+            specPaint.setStyle(Paint.Style.FILL);
         }
-        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Theme.GLASS_RIM_TOP, Theme.GLASS_SHEEN, 0x00FFFFFF});
-        sheen.setCornerRadius(r);
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{base, sheen});
-        ld.setLayerInset(1, Theme.dp(c, 1), Theme.dp(c, 1), Theme.dp(c, 1), Theme.dp(c, 1));
-        return ld;
+
+        private void shaders(int w, int h) {
+            if (w == lastW && h == lastH) {
+                return;
+            }
+            lastW = w;
+            lastH = h;
+            // سماكة الزجاج: أفتح عند الحد العلوي اللي الضوء بيلمسه، وأغمق تحت
+            fillPaint.setShader(new LinearGradient(0, 0, 0, h,
+                    new int[]{(fillTop << 24) | 0x00FFFFFF, (fillBottom << 24) | 0x00FFFFFF},
+                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            rimPaint.setShader(new LinearGradient(0, 0, 0, h,
+                    new int[]{Theme.GLASS_RIM_LIT, Theme.GLASS_RIM, Theme.GLASS_RIM_LOW},
+                    new float[]{0f, 0.42f, 1f}, Shader.TileMode.CLAMP));
+            edgePaint.setShader(new LinearGradient(0, edgeInset, 0, h * 0.55f,
+                    new int[]{Theme.GLASS_EDGE, 0x00FFFFFF},
+                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            shadePaint.setShader(new LinearGradient(0, h * 0.55f, 0, h,
+                    new int[]{0x00000000, Theme.GLASS_SHADE},
+                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            specPaint.setShader(specular
+                    ? new RadialGradient(w * 0.78f, -h * 0.10f, Math.max(w, h) * 0.92f,
+                    new int[]{Theme.GLASS_SPEC, 0x00FFFFFF}, new float[]{0f, 1f}, Shader.TileMode.CLAMP)
+                    : null);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            int w = b.width();
+            int h = b.height();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            shaders(w, h);
+            float r = Math.min(radius, Math.min(w, h) / 2f);
+            canvas.save();
+            canvas.translate(b.left, b.top);
+            rect.set(0, 0, w, h);
+            canvas.drawRoundRect(rect, r, r, fillPaint);
+            if (specular) {
+                rect.set(1, 1, w - 1, h - 1);
+                canvas.drawRoundRect(rect, Math.max(0f, r - 1f), Math.max(0f, r - 1f), specPaint);
+            }
+            rect.set(0.5f, 0.5f, w - 0.5f, h - 0.5f);
+            canvas.drawRoundRect(rect, r, r, rimPaint);
+            float ei = Math.min(edgeInset, Math.min(w, h) / 3f);
+            rect.set(ei, ei, w - ei, h - ei);
+            canvas.drawRoundRect(rect, Math.max(0f, r - ei), Math.max(0f, r - ei), edgePaint);
+            float si = Math.min(shadeInset, Math.min(w, h) / 3f);
+            rect.set(si, si, w - si, h - si);
+            canvas.drawRoundRect(rect, Math.max(0f, r - si), Math.max(0f, r - si), shadePaint);
+            canvas.restore();
+        }
+
+        @Override
+        public void getOutline(Outline outline) {
+            Rect b = getBounds();
+            outline.setRoundRect(b, Math.min(radius, Math.min(b.width(), b.height()) / 2f));
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            fillPaint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter cf) {
+            fillPaint.setColorFilter(cf);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
     }
 
     /** خلفية الشاشة: أسود + إضاءة رمادية باهتة عشان الزجاج يبان. */
@@ -97,12 +213,12 @@ final class Ds {
         GradientDrawable base = new GradientDrawable();
         base.setColor(Theme.BG);
         GradientDrawable top = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x00FFFFFF, 0x0DFFFFFF});
+                new int[]{0x00FFFFFF, 0x12FFFFFF});
         top.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         top.setGradientCenter(0.82f, -0.05f);
         top.setGradientRadius(c.getResources().getDisplayMetrics().heightPixels * 0.62f);
         GradientDrawable bottom = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x09FFFFFF, 0x00FFFFFF});
+                new int[]{0x0BFFFFFF, 0x00FFFFFF});
         bottom.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         bottom.setGradientCenter(0.18f, 1.05f);
         bottom.setGradientRadius(c.getResources().getDisplayMetrics().heightPixels * 0.55f);
@@ -111,6 +227,32 @@ final class Ds {
 
     static Drawable ripple(int rippleColor, Drawable content) {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, null);
+    }
+
+    /** نقطة حالة: قرص صغير + هالة خفيفة حواليه، بتتلوّن حسب الحالة. */
+    static View dot(Context c, int color) {
+        View v = new View(c);
+        v.setBackground(dotDrawable(c, color));
+        return v;
+    }
+
+    static void setDotTone(View v, int color) {
+        if (v != null) {
+            v.setBackground(dotDrawable(v.getContext(), color));
+        }
+    }
+
+    private static Drawable dotDrawable(Context c, int color) {
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setColor(blend(color, Theme.BG, 0.20f));
+        GradientDrawable core = new GradientDrawable();
+        core.setShape(GradientDrawable.OVAL);
+        core.setColor(color);
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{halo, core});
+        int in = Theme.dp(c, 3);
+        ld.setLayerInset(1, in, in, in, in);
+        return ld;
     }
 
     static View spacer(Context c, int dp) {
@@ -190,10 +332,11 @@ final class Ds {
         return l;
     }
 
-    /** عنوان قسم: نص + عدّاد اختياري على اليسار. */
+    /** عنوان قسم: تسمية صغيرة هادية + عدّاد اختياري على اليسار، عشان عنوان الشاشة يفضل هو الأعلى. */
     static LinearLayout section(Context c, String label, String trailing) {
         LinearLayout l = row(c);
-        TextView t = title(c, label);
+        TextView t = text(c, label, Theme.MICRO + 1f, Theme.INK3, true);
+        t.setLetterSpacing(0.02f);
         l.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
         if (trailing != null && !trailing.isEmpty()) {
             TextView m = micro(c, trailing);
