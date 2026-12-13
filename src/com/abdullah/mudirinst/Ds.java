@@ -514,8 +514,8 @@ final class Ds {
         b.setPadding(Theme.dp(c, 18), 0, Theme.dp(c, 18), 0);
         Drawable base;
         if (style == BTN_TONAL) {
-            // الأزرار النغمية زجاج حقيقي، مش بلاطة رمادية
-            base = glass(b, radius, false);
+            // الأزرار النغمية زجاج مصنفر: مادة خفيفة واضحة على الخلفية الغامقة، مش بلاطة ولا فتحة
+            base = new Glass(b, c, radius, 0x22FFFFFF, false);
         } else if (style == BTN_OUTLINED) {
             base = shape(0x00000000, radius, Theme.OUTLINE, c);
         } else {

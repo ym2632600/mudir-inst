@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
                     navBar.setLayoutParams(lp);
                 }
                 // المحتوى بيقف قبل الكبسولة: ارتفاعها + هامشها + إنست النظام، فمفيش حاجة تحتها
-                content.setPadding(0, top, 0, Theme.dp(MainActivity.this, 64 + Theme.SP3 + Theme.SP4) + bottom);
+                content.setPadding(0, top, 0, Theme.dp(MainActivity.this, 76 + Theme.SP3 + Theme.SP4) + bottom);
                 return insets;
             }
         });
