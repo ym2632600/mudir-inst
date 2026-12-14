@@ -27,8 +27,8 @@ android {
         applicationId 'com.abdullah.mudirinst'
         minSdk 26
         targetSdk 33
-        versionCode 75
-        versionName '2.15.0'
+        versionCode 76
+        versionName '2.16.0'
     }
 
     sourceSets {
@@ -45,9 +45,27 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
+    signingConfigs {
+        // مفتاح المستودع نفسه اللي بيوقّع نسخ aapt2: لازم نفس المفتاح عشان النسخة
+        // الجديدة تتثبت فوق اللي على تليفونه من غير ما يشيل حاجة.
+        ci {
+            def ks = System.getenv('MUDIR_KS')
+            if (ks != null && !ks.isEmpty()) {
+                storeFile file(ks)
+                storePassword System.getenv('MUDIR_KS_PASS')
+                keyAlias System.getenv('MUDIR_KS_ALIAS') ?: 'androiddebugkey'
+                keyPassword System.getenv('MUDIR_KS_PASS')
+            }
+        }
+    }
+
     buildTypes {
         debug {
             minifyEnabled false
+            def ks = System.getenv('MUDIR_KS')
+            if (ks != null && !ks.isEmpty()) {
+                signingConfig signingConfigs.ci
+            }
         }
         release {
             minifyEnabled false

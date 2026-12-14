@@ -1,0 +1,51 @@
+name: build-gradle
+# بناء Gradle هو الوحيد اللي فيه Firebase Messaging. نسخة aapt2 أخف بس من غير دفع.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ design-2.16 ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+      - name: Firebase config from the repository secret
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -z "$GS" ]; then echo "GOOGLE_SERVICES_JSON_B64 is not set"; exit 1; fi
+          printf '%s' "$GS" | base64 -d > google-services.json
+          rm -f google-services.json.bak
+      - name: Signing key from the repository secret
+        env:
+          K: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: printf '%s' "$K" | base64 -d > /tmp/ci.jks
+      - name: Pure tests
+        run: gradle testPure --no-daemon
+      - name: Build APK
+        env:
+          MUDIR_KS: /tmp/ci.jks
+          MUDIR_KS_PASS: ${{ secrets.DEBUG_KEYSTORE_PASS }}
+        run: gradle assembleDebug --no-daemon
+      - name: Check what came out
+        run: |
+          APK=$(ls .gradle-out/outputs/apk/debug/*.apk | head -1)
+          echo "apk: $APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$APK" | head -3
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | head -4
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump resources "$APK" | grep -i "gcm_defaultSenderId\|google_app_id" | head -4
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mudir-gradle-apk
+          path: .gradle-out/outputs/apk/debug/*.apk
+      - name: Forget the config
+        if: always()
+        run: rm -f google-services.json /tmp/ci.jks
