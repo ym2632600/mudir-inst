@@ -15,6 +15,13 @@ public class App extends Application {
             Pair.migrate(this);
             WatcherService.channels(this);
             Keeper.arm(this);
+            // توكن الدفع: بينادى بالانعكاس لأن الملف موجود في بناء Gradle بس
+            try {
+                Class.forName("com.abdullah.mudirinst.PushStart")
+                        .getMethod("ensure", android.content.Context.class)
+                        .invoke(null, this);
+            } catch (Throwable ignored) {
+            }
         } catch (Throwable e) {
             SessLog.add(this, "بدء التطبيق: " + e);
         }

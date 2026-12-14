@@ -14,18 +14,7 @@ public class Push extends FirebaseMessagingService {
 
     @Override
     public void onNewToken(final String token) {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Net.patch(Push.this, "/dev/" + Auth.uid(Push.this),
-                            "{\"fcm\":" + JSONObject.quote(token) + "}");
-                    SessLog.add(Push.this, "توكن الدفع اتسجل");
-                } catch (Throwable t) {
-                    Health.fail(Push.this, "تسجيل توكن الدفع: " + t.getMessage());
-                }
-            }
-        }, "fcm-token").start();
+        PushStart.save(this, token);
     }
 
     @Override
